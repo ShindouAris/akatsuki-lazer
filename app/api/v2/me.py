@@ -1,6 +1,9 @@
 """Current user (/me) endpoints."""
 
 from fastapi import APIRouter
+from fastapi import HTTPException
+from fastapi import Response
+from pydantic import BaseModel
 from fastapi import Query
 from sqlalchemy import select
 
@@ -12,9 +15,11 @@ from app.api.v2.schemas import RankHistoryResponse
 from app.api.v2.schemas import UserResponse
 from app.api.v2.schemas import UserStatisticsResponse
 from app.models.user import GameMode
+from app.models.user import UserBadge
 from app.models.user import UserBeatmapFavorite
 from app.services.active_board import get_active_board
 from app.services.matchmaking_profile import matchmaking_stats
+from app.services.progression import profile_progression
 from app.services.variant import Variant
 from app.services.variant import parse_variant
 from app.services.variant import supports_variant
@@ -113,6 +118,7 @@ async def get_current_user(user: CurrentUser, db: DbSession) -> UserResponse:
         statistics=stats,
         matchmaking_stats=await matchmaking_stats(db, user.id),
     )
+    response = response.model_copy(update=await profile_progression(db, user, mode))
     return await with_medals(await with_live_ranks(response, user, mode, db, board), db)
 
 
@@ -125,6 +131,18 @@ async def my_favourite_beatmapsets(db: DbSession, user: CurrentUser) -> dict[str
         .order_by(UserBeatmapFavorite.created_at.desc()),
     )
     return {"beatmapset_ids": list(result.scalars().all())}
+
+
+class BadgePinRequest(BaseModel):
+    image: str | None
+
+
+@router.put("/me/pinned-badge", status_code=204)
+async def set_pinned_badge(body: BadgePinRequest, user: CurrentUser, db: DbSession) -> Response:
+    if body.image is not None and await db.get(UserBadge, (user.id, body.image)) is None:
+        raise HTTPException(404, "Badge not found")
+    user.pinned_badge = body.image
+    return Response(status_code=204)
 
 
 @router.get("/me/{mode}", response_model=UserResponse)
@@ -165,4 +183,5 @@ async def get_current_user_mode(
         statistics=stats,
         matchmaking_stats=await matchmaking_stats(db, user.id),
     )
+    response = response.model_copy(update=await profile_progression(db, user, mode_enum))
     return await with_medals(await with_live_ranks(response, user, mode_enum, db, board), db)

@@ -49,6 +49,8 @@ class User(Base):
 
     __tablename__ = "users"
 
+    pinned_badge: Mapped[str | None] = mapped_column(String(255))
+
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     username: Mapped[str] = mapped_column(String(32), unique=True, index=True)
     email: Mapped[str] = mapped_column(String(255), unique=True, index=True)
@@ -278,6 +280,18 @@ class OAuthToken(Base):
     def scope_list(self) -> list[str]:
         """Get scopes as a list."""
         return self.scopes.split() if self.scopes else []
+
+
+class UserBadge(Base):
+    __tablename__ = "user_badges"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    image: Mapped[str] = mapped_column(String(255), primary_key=True)
+    description: Mapped[str] = mapped_column(Text)
+    image_url: Mapped[str] = mapped_column(Text)
+    image_url_2x: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str] = mapped_column(Text)
+    awarded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(UTC))
 
 
 class UserBeatmapRating(Base):

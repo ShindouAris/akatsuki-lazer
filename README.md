@@ -284,10 +284,29 @@ workers drained. Back up PostgreSQL first. Each board commits separately, then r
 index. Rerun after a Redis failure. The job reads local and object-store .osu files, skips unavailable
 maps, and leaves failed or ineligible scores alone. Preview may populate the local file cache.
 
+### Player progression
+
+Apply the new migrations before starting the server. Schedule a UTC Daily Challenge with
+`python -m app.manage_progression daily YYYY-MM-DD BEATMAP_ID`. Use a beatmap already in the
+database. A challenge runs from midnight UTC to midnight UTC. Profile stats count passed plays
+and use the best score per player for placements once the challenge ends.
+
+Use `python -m app.manage_progression season POOL_ID NAME START END` with ISO 8601 timestamps
+that include a timezone. One season appears in profiles at a time. A win earns three season
+points, a draw earns one, and a loss earns zero. Ties share a rank. The season uses one
+division and Elo stays on the pool.
+After the season ends, `season-rewards --help` shows how to grant a badge to the top ranks.
+Ties at the cutoff receive the same reward. Use the `badge` command to grant a badge to an
+individual user.
+
+Owners can pin or unpin a score using PUT or DELETE on `/api/v2/scores/{id}/pin`.
+PUT `/api/v2/me/pinned-badge` with a JSON object containing `image`, or set `image`
+to null to clear it. Full rating history is available under
+`/api/v2/users/{id}/matchmaking/{pool_id}/history`, with a `before` cursor.
+
 ### Missing or incomplete
 
-- Forums, comments, beatmap discussions, news, wiki, score pins, spotlights, site teams.
-- Season statistics, Daily Challenge statistics and pinned profile badges.
+- Forums, comments, beatmap discussions, news, wiki, spotlights, site teams.
 - The unmodified-client patch and an nginx + certbot deployment (see above) are untested.
 - Real-client testing is manual: expect rough edges when two clients play ranked play.
 

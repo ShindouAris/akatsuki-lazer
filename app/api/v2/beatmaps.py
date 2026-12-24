@@ -37,6 +37,7 @@ from app.models.user import GameMode
 from app.models.user import UserBeatmapFavorite
 from app.models.user import UserBeatmapRating
 from app.services.beatmaps import BeatmapService
+from app.services.progression import daily_challenge_accepts_scores
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -618,6 +619,8 @@ async def create_score_token(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Playlist item not found",
                 )
+            if not await daily_challenge_accepts_scores(db, playlist_item.id):
+                raise HTTPException(403, "Daily Challenge is closed")
             if playlist_item.freestyle:
                 base = await db.get(Beatmap, playlist_item.beatmap_id)
                 if (not base or not base.beatmapset_id or base.beatmapset_id != beatmap.beatmapset_id

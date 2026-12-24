@@ -74,6 +74,7 @@ class Score(Base):
     # Status flags
     passed: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     ranked: Mapped[bool] = mapped_column(Boolean, default=True)
+    pinned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     preserve: Mapped[bool] = mapped_column(Boolean, default=False)  # False like official
     has_replay: Mapped[bool] = mapped_column(Boolean, default=False)
 

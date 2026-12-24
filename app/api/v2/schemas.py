@@ -112,6 +112,11 @@ class UserResponse(UserCompact):
     profile_order: list[str] = Field(
         default_factory=lambda: ["me", "recent_activity", "top_ranks", "medals", "historical", "beatmaps", "kudosu"],
     )
+    scores_pinned_count: int = 0
+    daily_challenge_user_stats: dict = Field(default_factory=dict)
+    current_season_stats: dict | None = None
+    badges: list[dict] = Field(default_factory=list)
+    profile_pinned_badge: str | None = None
     scores_best_count: int = 0
     scores_first_count: int = 0
     scores_recent_count: int = 0

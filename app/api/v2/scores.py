@@ -9,6 +9,7 @@ from datetime import datetime
 from fastapi import APIRouter
 from fastapi import BackgroundTasks
 from fastapi import Query
+from fastapi import Request
 from fastapi import status
 from fastapi import Response
 from sqlalchemy import and_
@@ -38,6 +39,7 @@ from app.models.user import GameMode
 from app.models.user import User
 from app.protocol.models import MultiplayerRoomScoreSetEvent
 from app.services.beatmaps import BeatmapService
+from app.services.progression import daily_challenge_accepts_scores
 from app.services.hub_state import get_hub_state_service
 from app.services.pp import PPService
 from app.services.pp import apply_pp_cap
@@ -219,6 +221,21 @@ def _score_to_response(
         beatmap=beatmap_compact,
         beatmapset=beatmapset_compact,
     )
+
+
+@router.put("/scores/{score_id}/pin", status_code=204)
+@router.delete("/scores/{score_id}/pin", status_code=204)
+async def set_score_pin(score_id: int, request: Request, db: DbSession, user: ActiveUser) -> Response:
+    score = await db.scalar(select(Score).where(
+        Score.id == score_id, Score.user_id == user.id,
+    ).with_for_update())
+    if score is None:
+        raise OsuError(code=404, error="Score not found", message="Score not found")
+    if request.method == "DELETE":
+        score.pinned_at = None
+    elif score.pinned_at is None:
+        score.pinned_at = datetime.now(UTC)
+    return Response(status_code=204)
 
 
 @router.get("/scores/{score_id}", response_model=ScoreResponse)
@@ -403,7 +420,8 @@ async def submit_score(
             message="Score token not found or already used",
         )
 
-    # Note: Official implementation doesn't expire tokens, so we skip expiry check
+    if token.playlist_item_id is not None and not await daily_challenge_accepts_scores(db, token.playlist_item_id):
+        raise OsuError(code=403, error="Daily Challenge is closed", message="Daily Challenge is closed")
 
     # Fetch beatmap (should already exist from token creation, but verify)
     service = BeatmapService(db)
@@ -655,9 +673,6 @@ async def get_user_scores(
             message="User not found",
         )
 
-    if type == "pinned":  # score pins are not implemented
-        return []
-
     # Build query based on type
     query = (
         select(Score)
@@ -677,6 +692,8 @@ async def get_user_scores(
         query = query.where(
             and_(Score.passed.is_(True), Score.ranked.is_(True)),
         ).order_by(Score.pp.desc().nullslast())
+    elif type == "pinned":
+        query = query.where(Score.pinned_at.is_not(None)).order_by(Score.pinned_at.desc(), Score.id.desc())
     elif type == "recent":
         query = query.order_by(Score.ended_at.desc())
     elif type == "firsts":

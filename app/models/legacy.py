@@ -107,6 +107,16 @@ class MatchmakingUserStats(Base):
     )
 
 
+class RankedSeason(Base):
+    __tablename__ = "ranked_seasons"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(255))
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    ends_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    pool_id: Mapped[int] = mapped_column(ForeignKey("matchmaking_pools.id", ondelete="CASCADE"), index=True)
+
+
 class MatchmakingUserEloHistory(Base):
     """Elo history entries for matchmaking results."""
 

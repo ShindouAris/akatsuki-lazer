@@ -34,6 +34,7 @@ from app.core.error import OsuError
 from app.models.user import GameMode
 from app.models.user import User
 from app.models.score import Score
+from app.models.legacy import MatchmakingUserEloHistory
 from app.models.user import UserRankHistory
 from app.models.user import UserRelation
 from app.services.user_service import create_user
@@ -41,6 +42,7 @@ from app.services.user_service import get_user_by_email
 from app.services.user_service import get_user_by_username
 from app.services.active_board import get_active_board
 from app.services.matchmaking_profile import matchmaking_stats
+from app.services.progression import profile_progression
 from app.services.variant import Variant
 from app.services.variant import parse_variant
 from app.services.variant import supports_variant
@@ -308,6 +310,7 @@ async def with_profile_extras(
         return response
 
     return response.model_copy(update={
+        **await profile_progression(db, user, mode),
         "scores_best_count": best or 0,
         "scores_first_count": firsts or 0,
         "scores_recent_count": recent or 0,
@@ -441,6 +444,28 @@ async def lookup_user(
             for user in users
         ]
     )
+
+
+@router.get("/users/{user_id}/matchmaking/{pool_id}/history")
+async def get_matchmaking_history(
+    db: DbSession,
+    user_id: int,
+    pool_id: int,
+    before: int | None = Query(None, ge=1),
+    limit: int = Query(50, ge=1, le=100),
+) -> dict:
+    history = MatchmakingUserEloHistory
+    query = select(history).where(history.user_id == user_id, history.pool_id == pool_id)
+    if before is not None:
+        query = query.where(history.id < before)
+    rows = (await db.scalars(query.order_by(history.id.desc()).limit(limit + 1))).all()
+    return {
+        "history": [{
+            "id": row.id, "room_id": row.room_id, "result": row.result, "created_at": row.created_at,
+            "elo_before": row.elo_before, "elo_after": row.elo_after,
+        } for row in rows[:limit]],
+        "next_before": rows[limit - 1].id if len(rows) > limit else None,
+    }
 
 
 @router.get("/users/{user_id}", response_model=UserResponse)

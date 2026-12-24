@@ -203,6 +203,8 @@ async def create_room(
     request: MultiplayerRoomCreateRequest,
 ) -> MultiplayerRoomResponse:
     """Create a new multiplayer room."""
+    if request.category == "daily_challenge":
+        raise HTTPException(403, "Daily Challenge rooms are scheduled by the server")
     # Create room
     room = MultiplayerRoom(
         host_id=user.id,
@@ -340,7 +342,7 @@ async def leave_room(
     room.participant_count = max(0, room.participant_count - 1)
 
     # Close room if empty
-    if room.participant_count == 0:
+    if room.participant_count == 0 and room.category != "daily_challenge":
         room.status = RoomStatus.CLOSED
 
 
