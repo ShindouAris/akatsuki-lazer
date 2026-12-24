@@ -128,6 +128,10 @@ async def post_comment(
     message: Annotated[str, Form(alias="comment[message]", min_length=1, max_length=4000)],
     parent_id: Annotated[int | None, Form(alias="comment[parent_id]")] = None,
 ) -> dict:
+    if user.silenced_until is not None and user.silenced_until.replace(
+        tzinfo=user.silenced_until.tzinfo or UTC,
+    ) > datetime.now(UTC):
+        raise HTTPException(403, "Account is temporarily silenced")
     kind = _target_type(kind)
     metadata = await _metadata(db, kind, target_id)
     message = message.strip()
@@ -157,8 +161,8 @@ async def _get_comment(db: DbSession, comment_id: int) -> CommunityComment:
 @router.delete("/comments/{comment_id}")
 async def delete_comment(db: DbSession, user: ActiveUser, comment_id: int) -> dict:
     comment = await _get_comment(db, comment_id)
-    if comment.user_id != user.id:
-        raise HTTPException(403, "Only the author can delete this comment")
+    if comment.user_id != user.id and not user.is_moderator:
+        raise HTTPException(403, "Only the author or a moderator can delete this comment")
     if comment.deleted_at is None:
         comment.deleted_at = datetime.now(UTC)
         comment.message = ""

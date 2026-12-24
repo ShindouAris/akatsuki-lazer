@@ -133,7 +133,9 @@ def first_place_condition():
     other = aliased(Score)
     best = (
         select(func.max(other.total_score))
+        .join(User, User.id == other.user_id)
         .where(
+            User.is_restricted.is_(False),
             other.beatmap_id == Score.beatmap_id,
             other.variant == Score.variant,
             other.passed.is_(True),
@@ -240,7 +242,10 @@ async def get_score(db: DbSession, score_id: int) -> ScoreResponse:
     rank_global = None
     if score.passed and score.ranked:
         rank_result = await db.execute(
-            select(func.count(Score.id) + 1).where(
+            select(func.count(Score.id) + 1)
+            .join(User, User.id == Score.user_id)
+            .where(
+                User.is_restricted.is_(False),
                 and_(
                     Score.beatmap_id == score.beatmap_id,
                     Score.variant == score.variant,
@@ -327,7 +332,9 @@ async def get_beatmap_scores(
     )
     ranked_scores = (
         select(Score.id.label("score_id"), best_of_player)
+        .join(User, User.id == Score.user_id)
         .where(
+            User.is_restricted.is_(False),
             and_(
                 Score.beatmap_id == beatmap_id,
                 Score.variant == int(board),
@@ -401,6 +408,8 @@ async def submit_score(
             message="Score token not found or already used",
         )
 
+    if score_data.ruleset_id is not None and score_data.ruleset_id != token.ruleset_id:
+        raise OsuError(code=422, error="Invalid ruleset", message="Score ruleset must match the token")
     if token.playlist_item_id is not None and not await scheduled_playlist_accepts_scores(db, token.playlist_item_id):
         raise OsuError(code=403, error="Scheduled playlist is closed", message="Scheduled playlist is closed")
 
@@ -470,7 +479,7 @@ async def submit_score(
         except Exception as exc:
             logger.warning("Server-side PP calculation failed for score token %s: %s", token_id, exc)
 
-    final_pp = score_data.pp
+    final_pp = None if settings.server_mode == "production" else score_data.pp
     if calculated_pp is not None:
         if final_pp is None or (board != Variant.VANILLA and settings.pp_relax_autopilot_unnerfed):
             # The client's pp for RX / AP is osu!'s reduced value, so the server's always wins on those boards.
@@ -508,6 +517,13 @@ async def submit_score(
     ended_at = _normalize_to_utc(score_data.ended_at) or datetime.now(UTC)
     if ended_at < started_at:
         ended_at = started_at
+
+    # Claim the token in the same transaction as the score, after map and PP I/O.
+    claimed = await db.scalar(select(ScoreToken.id).where(
+        ScoreToken.id == token.id, ScoreToken.score_id.is_(None),
+    ).with_for_update())
+    if claimed is None:
+        raise OsuError(code=409, error="Score token already used", message="Score token already used")
 
     score = Score(
         user_id=user.id,

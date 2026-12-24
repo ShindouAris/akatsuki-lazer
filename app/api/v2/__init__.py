@@ -9,6 +9,7 @@ from app.api.v2 import (
     comments,
     friends,
     me,
+    moderation,
     news,
     notifications,
     oauth,
@@ -24,6 +25,7 @@ from app.api.v2 import (
     user_beatmaps,
     user_scores,
     users,
+    verification,
 )
 
 router = APIRouter(prefix="/api/v2")
@@ -50,3 +52,5 @@ router.include_router(tags.router, tags=["Tags"])
 router.include_router(comments.router, tags=["Comments"])
 router.include_router(news.router, tags=["News"])
 router.include_router(teams.router, tags=["Teams"])
+router.include_router(moderation.router, tags=["Moderation"])
+router.include_router(verification.router, tags=["Email"])

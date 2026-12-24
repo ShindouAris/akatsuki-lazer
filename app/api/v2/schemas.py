@@ -1,7 +1,7 @@
 """Pydantic schemas for API responses."""
 
 from datetime import date, datetime
-from typing import Any
+from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -283,17 +283,17 @@ class ScoreResponse(BaseModel):
 class ScoreSubmissionRequest(BaseModel):
     """Score submission request body."""
 
-    accuracy: float
-    max_combo: int
-    mods: list[ModResponse] = Field(default_factory=list)
+    accuracy: float = Field(ge=0, le=100, allow_inf_nan=False)
+    max_combo: int = Field(ge=0, le=2**31 - 1)
+    mods: list[ModResponse] = Field(default_factory=list, max_length=64)
     passed: bool
-    rank: str
-    statistics: dict[str, int]
-    maximum_statistics: dict[str, int] = Field(default_factory=dict)
-    total_score: int
-    total_score_without_mods: int = 0
-    ruleset_id: int | None = None  # Client sends this, we use token's value
-    pp: float | None = None
+    rank: str = Field(pattern=r"^(XH|X|SH|S|A|B|C|D|F)$")
+    statistics: dict[str, Annotated[int, Field(ge=0, le=2**31 - 1)]] = Field(max_length=128)
+    maximum_statistics: dict[str, Annotated[int, Field(ge=0, le=2**31 - 1)]] = Field(default_factory=dict, max_length=128)
+    total_score: int = Field(ge=0, le=2**63 - 1)
+    total_score_without_mods: int = Field(default=0, ge=0, le=2**63 - 1)
+    ruleset_id: int | None = Field(default=None, ge=0, le=3)
+    pp: float | None = Field(default=None, ge=0, allow_inf_nan=False)
     pauses: list[int] = Field(default_factory=list)
     started_at: datetime | None = None
     ended_at: datetime | None = None  # Client doesn't send this in ForSubmission

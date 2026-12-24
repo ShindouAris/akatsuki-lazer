@@ -4,6 +4,7 @@ Only the chat of multiplayer rooms exists (see ``app.services.chat``): a room's 
 room. Public channels and private messages are not available.
 """
 
+from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, Query, Response, status
@@ -94,6 +95,10 @@ async def post_message(
     is_action: Annotated[bool, Form()] = False,
     uuid: Annotated[str | None, Form()] = None,
 ) -> dict[str, Any]:
+    if user.silenced_until is not None:
+        until = user.silenced_until.replace(tzinfo=user.silenced_until.tzinfo or UTC)
+        if until > datetime.now(UTC):
+            raise _error(403, "silenced", "Account is temporarily silenced")
     content = message.strip()
     if not content:
         raise _error(422, "empty_message", "Message must not be empty")

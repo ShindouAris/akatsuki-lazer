@@ -57,6 +57,15 @@ async def require_internal_key(x_internal_key: Annotated[str | None, Header()] =
 router = APIRouter(prefix="/internal/multiplayer", dependencies=[Depends(require_internal_key)])
 
 
+@router.get("/users/{user_id}/access", status_code=204)
+async def user_access(db: DbSession, user_id: int) -> Response:
+    user = await db.get(User, user_id)
+    if (user is None or not user.is_active or user.is_restricted
+            or (get_settings().email_verification_required and user.email_verified_at is None)):
+        raise OsuError(code=403, error="access_denied", message="Account cannot connect")
+    return Response(status_code=204)
+
+
 class ItemIn(BaseModel):
     owner_id: int | None = None
     beatmap_id: int

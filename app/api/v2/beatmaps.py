@@ -567,7 +567,7 @@ async def create_score_token(
     user: ActiveUser,
     beatmap_id: int,
     beatmap_hash: str = Form(...),
-    ruleset_id: int = Form(0),
+    ruleset_id: int = Form(0, ge=0, le=3),
     version_hash: str | None = Form(None),  # Client sends this but we don't use it currently
     playlist_item_id: int | None = Form(default=None, alias="playlistItemId"),
     background_tasks: BackgroundTasks = None,  # type: ignore[assignment]  # injected; None when called directly
@@ -588,6 +588,9 @@ async def create_score_token(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="Beatmap not found",
             )
+
+        if int(beatmap.mode) not in (0, ruleset_id):
+            raise HTTPException(422, "Beatmap is incompatible with the requested ruleset")
 
         # Validate beatmap hash (official does this but doesn't store it)
         if beatmap.checksum and beatmap.checksum != beatmap_hash:

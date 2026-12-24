@@ -13,6 +13,7 @@ from app.models.chat import *
 from app.models.community import *
 from app.models.legacy import *
 from app.models.medal import *
+from app.models.moderation import *
 from app.models.multiplayer import *
 from app.models.score import *
 from app.models.user import *

@@ -61,7 +61,7 @@ func main() {
 		Frames:  &spectator.RedisFrames{Client: rdb},
 	})
 
-	server := &signalr.Server{Handler: hub}
+	server := &signalr.Server{Handler: hub, AccountAllowed: auth.AccountCheck(apiURL, key, httpClient)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /spectator/negotiate", server.Negotiate)
 	mux.HandleFunc("GET /spectator", server.ServeWS)

@@ -82,11 +82,11 @@ def create_refresh_token(
         expire = datetime.now(UTC) + expires_delta
     else:
         expire = datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
-    to_encode.update({"exp": expire, "type": "refresh"})
+    to_encode.update({"exp": expire, "type": "refresh", "aud": settings.oauth_client_id})
     return jwt.encode(to_encode, PRIVATE_KEY, algorithm="RS256")
 
 
-def decode_token(token: str) -> TokenData | None:
+def decode_token(token: str, *, token_type: str = "access") -> TokenData | None:
     """Decode and validate a JWT token."""
     try:
         payload = jwt.decode(
@@ -94,7 +94,10 @@ def decode_token(token: str) -> TokenData | None:
             PUBLIC_KEY,
             algorithms=["RS256"],
             audience=settings.oauth_client_id,
+            options={"require_exp": True, "require_aud": token_type == "access"},
         )
+        if payload.get("type") != token_type:
+            return None
         sub = payload.get("sub")
         if sub is None:
             return None

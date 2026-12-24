@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from app.api.deps import DbSession
 from app.api.v2.schemas import UserResponse
+from app.core.config import get_settings
 from app.core.error import OsuError
 from app.core.security import create_token_pair, decode_token, verify_password
 from app.models.user import User
@@ -83,6 +84,9 @@ async def get_token(
                     "message": "User is restricted from accessing the service",
                 })
 
+        if get_settings().email_verification_required and user.email_verified_at is None:
+            raise OsuError(code=403, error="access_denied", message="Verify your email before signing in")
+
         # Parse scopes
         scopes = scope.split() if scope else ["*"]
 
@@ -107,7 +111,7 @@ async def get_token(
                 message="Refresh token required",
             )
 
-        token_data = decode_token(refresh_token)
+        token_data = decode_token(refresh_token, token_type="refresh")
         if token_data is None:
             raise OsuError(
                 code=status.HTTP_401_UNAUTHORIZED,
@@ -125,6 +129,9 @@ async def get_token(
                 error="User not found or restricted",
                 message="User not found or restricted",
             )
+
+        if get_settings().email_verification_required and user.email_verified_at is None:
+            raise OsuError(code=403, error="access_denied", message="Verify your email before signing in")
 
         # Create new token pair
         token_pair = create_token_pair(user.id, token_data.scopes)

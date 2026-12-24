@@ -17,6 +17,7 @@ from logging import (
 )
 from logging.config import dictConfig
 from os import makedirs
+from re import compile as compile_pattern
 from sys import stderr, stdout
 
 from colorama import Fore, Style, init
@@ -30,6 +31,18 @@ except FileNotFoundError:
 asyncio_logger = getLogger("asyncio")
 
 asyncio_logger.disabled = True
+
+
+class AccessTokenFilter(Filter):
+    QUERY_TOKEN = compile_pattern(r"""([?&]access_token=)[^&\s"']+""")
+
+    def filter(self, record) -> bool:
+        message = record.getMessage()
+        redacted = self.QUERY_TOKEN.sub(r"\g<1>[redacted]", message)
+        if message != redacted:
+            record.msg = redacted
+            record.args = ()
+        return True
 
 
 class SpectificLevelFilter(Filter):
@@ -106,6 +119,7 @@ LOGGING_CONFIG = {
         }
     },
     "filters": {
+        "redact_access_token": {"()": AccessTokenFilter},
         "info_filter": {
             "()": SpectificLevelFilter,
             "level": INFO
@@ -128,34 +142,35 @@ LOGGING_CONFIG = {
             "class": "logging.StreamHandler",
             "level": "INFO",
             "formatter": "info",
-            "filters": ["info_filter"],
+            "filters": ["info_filter", "redact_access_token"],
             "stream": "ext://sys.stdout"
         },
         "warning_console": {
             "class": "logging.StreamHandler",
             "level": "WARNING",
             "formatter": "warning",
-            "filters": ["warning_filter"],
+            "filters": ["warning_filter", "redact_access_token"],
             "stream": "ext://sys.stdout"
         },
         "error_console": {
             "class": "logging.StreamHandler",
             "level": "ERROR",
             "formatter": "error",
-            "filters": ["error_filter"],
+            "filters": ["error_filter", "redact_access_token"],
             "stream": "ext://sys.stderr"
         },
         "debug_console": {
             "class": "logging.StreamHandler",
             "level": "DEBUG",
             "formatter": "debug",
-            "filters": ["debug_filter"],
+            "filters": ["debug_filter", "redact_access_token"],
             "stream": "ext://sys.stderr"
         },
         "file": {
             "class": "logging.FileHandler",
             "formatter": "file",
             "level": "INFO",
+            "filters": ["redact_access_token"],
             "filename": ".logs/Running.log",
             "mode": "w",
             "encoding": "utf-8"

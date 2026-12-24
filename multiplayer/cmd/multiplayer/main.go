@@ -49,6 +49,7 @@ func main() {
 
 	options := room.Options{}
 	var persistence *store.Client
+	var accountCheck func(context.Context, int32) (bool, error)
 	if apiURL := os.Getenv("PYTHON_API_URL"); apiURL != "" {
 		key := os.Getenv("INTERNAL_API_KEY")
 		if key == "" {
@@ -60,6 +61,7 @@ func main() {
 			slog.Error("cannot load API_CA_FILE", "error", err)
 			os.Exit(1)
 		}
+		accountCheck = auth.AccountCheck(apiURL, key, httpClient)
 		persistence = store.New(store.Config{BaseURL: apiURL, APIKey: key, HTTPClient: httpClient})
 
 		// Rooms left open by a previous run have no live state any more. A failure here means the API is
@@ -103,7 +105,7 @@ func main() {
 		slog.Warn("matchmaking is disabled without PYTHON_API_URL")
 	}
 
-	server := &signalr.Server{Handler: multiplayer}
+	server := &signalr.Server{Handler: multiplayer, AccountAllowed: accountCheck}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /multiplayer/negotiate", server.Negotiate)

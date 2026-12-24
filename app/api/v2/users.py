@@ -2,8 +2,10 @@
 
 import logging
 from datetime import UTC, date, datetime, timedelta
+from email.errors import HeaderParseError
+from email.headerregistry import Address
 
-from fastapi import APIRouter, Form, Query, status
+from fastapi import APIRouter, BackgroundTasks, Form, Query, status
 from fastapi.responses import JSONResponse
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
@@ -21,6 +23,7 @@ from app.api.v2.schemas import (
     UserStatisticsResponse,
 )
 from app.core.error import OsuError
+from app.api.v2.verification import offer_verification
 from app.models.score import Score
 from app.models.legacy import MatchmakingUserEloHistory
 from app.models.user import GameMode, User, UserRankHistory, UserRelation
@@ -36,11 +39,14 @@ root_registration_router = APIRouter()
 
 def _is_valid_email(email: str) -> bool:
     """Basic email validation for registration contract."""
-    if "@" not in email:
+    if len(email) > 255 or any(character.isspace() for character in email):
         return False
-
-    local, _, domain = email.partition("@")
-    return bool(local and domain and "." in domain and not domain.startswith(".") and not domain.endswith("."))
+    try:
+        address = Address(addr_spec=email)
+    except (ValueError, HeaderParseError):
+        return False
+    domain = address.domain
+    return bool(address.username and "." in domain and not domain.startswith(".") and not domain.endswith("."))
 
 
 def _form_error_response(errors: dict[str, list[str]]) -> JSONResponse:
@@ -56,6 +62,7 @@ async def _register_user_impl(
     username: str,
     user_email: str,
     password: str,
+    tasks: BackgroundTasks,
 ) -> JSONResponse:
     """Register a user using Rails-style form fields and error contract."""
     errors: dict[str, list[str]] = {}
@@ -65,6 +72,8 @@ async def _register_user_impl(
 
     if len(password) < 6:
         errors["password"] = ["Password too short"]
+    elif len(password.encode("utf-8")) > 72:
+        errors["password"] = ["Password too long"]
 
     if await get_user_by_username(db, username) is not None:
         errors["username"] = ["Username already taken"]
@@ -76,7 +85,8 @@ async def _register_user_impl(
         if await get_user_by_email(db, user_email) is not None:
             return _form_error_response({"user_email": ["Email is invalid"]})
 
-        await create_user(db, username=username, email=user_email, password=password)
+        user = await create_user(db, username=username, email=user_email, password=password)
+        await offer_verification(db, user, tasks)
         return JSONResponse(status_code=status.HTTP_200_OK, content={})
     except IntegrityError as exc:
         await db.rollback()
@@ -108,23 +118,25 @@ async def _register_user_impl(
 @router.post("/users")
 async def register_user(
     db: DbSession,
+    tasks: BackgroundTasks,
     username: str = Form(..., alias="user[username]"),
     user_email: str = Form(..., alias="user[user_email]"),
     password: str = Form(..., alias="user[password]"),
 ) -> JSONResponse:
     """Register a new user via /api/v2/users."""
-    return await _register_user_impl(db, username, user_email, password)
+    return await _register_user_impl(db, username, user_email, password, tasks)
 
 
 @root_registration_router.post("/users")
 async def register_user_root(
     db: DbSession,
+    tasks: BackgroundTasks,
     username: str = Form(..., alias="user[username]"),
     user_email: str = Form(..., alias="user[user_email]"),
     password: str = Form(..., alias="user[password]"),
 ) -> JSONResponse:
     """Register a new user via root /users endpoint."""
-    return await _register_user_impl(db, username, user_email, password)
+    return await _register_user_impl(db, username, user_email, password, tasks)
 
 
 def _mode_to_string(mode: GameMode) -> str:

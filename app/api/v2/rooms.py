@@ -395,7 +395,7 @@ async def room_leaderboard(
             partition_by=(entry.user_id, entry.playlist_item_id),
             order_by=(entry.passed.desc(), entry.total_score.desc(), entry.id.asc()),
         ).label("placement"),
-    ).where(entry.room_id == room_id)
+    ).join(User, User.id == entry.user_id).where(entry.room_id == room_id, User.is_restricted.is_(False))
     if room.category == "spotlight":
         attempts = attempts.where(entry.created_at >= room.starts_at, entry.created_at < room.ends_at)
     attempts = attempts.subquery()
@@ -552,7 +552,7 @@ async def index_room_scores(db: DbSession, user: ActiveUser, room_id: int, item_
         select(MultiplayerScore, Score, User)
         .join(User, User.id == MultiplayerScore.user_id)
         .outerjoin(Score, Score.id == MultiplayerScore.score_id)
-        .where(MultiplayerScore.playlist_item_id == item_id)
+        .where(MultiplayerScore.playlist_item_id == item_id, User.is_restricted.is_(False))
         .order_by(MultiplayerScore.total_score.desc(), MultiplayerScore.id.asc()),
     )
     # A user may have several attempts; only their best counts.

@@ -43,6 +43,13 @@ class Settings(BaseSettings):
     oauth_client_id: str = "5"
     oauth_client_secret: str = "change-me"
 
+    email_verification_required: bool = False
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+
     # External URLs
     api_base_url: str = "http://localhost:8000"
     website_url: str = "http://localhost:8000"
@@ -68,6 +75,9 @@ class Settings(BaseSettings):
     # Rate limiting
     rate_limit_requests: int = 1200
     rate_limit_window_seconds: int = 600  # 10 minutes
+    auth_rate_limit_requests: int = 30
+    auth_rate_limit_window_seconds: int = 60
+    forwarded_allow_ips: str = "127.0.0.1"
 
     # Server mode
     server_mode: Literal["development", "production"] = "development"

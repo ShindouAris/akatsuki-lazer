@@ -152,7 +152,8 @@ One switch in `.env` controls the app **and** the three Go hubs:
 | `true` (default) | HTTPS with `dev-certs/localhost*.pem`; the hubs trust the dev CA to call the app |
 | `false` | plain HTTP everywhere, no pem files needed; put TLS in front (nginx + certbot, Cloudflare Tunnel, ...) |
 
-`app/main.py` also trusts `X-Forwarded-*` headers, so client IPs and schemes are correct behind a proxy. Cloudflare
+Set `FORWARDED_ALLOW_IPS` to the IP addresses or CIDRs of the direct trusted proxy peers so
+client IPs and schemes are correct behind a proxy. Cloudflare
 sends the real client IP in `CF-Connecting-IP`.
 
 **Cloudflare Tunnel (no open ports):** `cloudflared/config.yml` routes `/multiplayer`, `/spectator`, `/metadata` and
@@ -320,6 +321,29 @@ to null to clear it. Full rating history is available under
   to expose an existing single-ruleset playlist as a spotlight with a UTC schedule.
 - Create teams through `POST /api/v2/teams`. Join or leave open teams through PUT or DELETE on
   `/api/v2/teams/{id}/membership`. Profile and team lookups include local membership.
+
+### Public-server operations
+
+- Set `SERVER_MODE=production` to award PP only when the server can calculate it. The API validates score
+  fields and rulesets and consumes score tokens transactionally. It does not replay inputs or detect
+  automation. `RATE_LIMIT_REQUESTS` and `RATE_LIMIT_WINDOW_SECONDS` control per-IP limits through Redis.
+  Authentication and registration have separate `AUTH_RATE_LIMIT_REQUESTS` and `AUTH_RATE_LIMIT_WINDOW_SECONDS`.
+  Terminate public TLS at a trusted proxy and configure its direct address under `FORWARDED_ALLOW_IPS`.
+- Grant moderator access with `docker compose exec app python -m app.manage_moderators USER_ID grant`.
+  Open `/admin` and use the moderator's access token to view reports and apply actions.
+  Restrictions block REST authentication and new Go hub connections. Go hubs recheck connected
+  users once a minute. A ban is a permanent restriction until an operator or moderator lifts it.
+- Email verification is opt-in through `EMAIL_VERIFICATION_REQUIRED=true`. Configure a STARTTLS relay
+  with `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` and optional `SMTP_USERNAME` and `SMTP_PASSWORD`. Set
+  `WEBSITE_URL` to the public site for the verification form. Existing unverified accounts can request
+  a code through `POST /api/v2/email/resend` with the `email` form field.
+- Use `/ready` to probe PostgreSQL and Redis and `/metrics` for per-process HTTP counts and total
+  durations. Hub health is available at each hub's `/health` endpoint.
+- Run `python scripts/backup_postgres.py PATH.dump` to create and check a logical PostgreSQL archive.
+  Back up object storage, the local data directory, and secrets separately. Restore into a separate
+  database to verify the backup before relying on it.
+- Run `python scripts/load_smoke.py --workers 16 --requests 180` against a local test deployment.
+  The smoke test exercises HTTP read endpoints. It does not simulate a multiplayer match.
 
 ### Missing or incomplete
 

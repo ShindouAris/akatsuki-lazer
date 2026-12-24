@@ -87,12 +87,39 @@ type Handler interface {
 
 // Server serves the negotiate and WebSocket endpoints of one hub.
 type Server struct {
-	Handler Handler
+	Handler        Handler
+	AccountAllowed func(context.Context, int32) (bool, error)
+}
+
+func (srv *Server) authenticate(r *http.Request) (int32, bool) {
+	userID, ok := srv.Handler.Authenticate(r)
+	if !ok || srv.AccountAllowed == nil {
+		return userID, ok
+	}
+	allowed, err := srv.AccountAllowed(r.Context(), userID)
+	return userID, err == nil && allowed
+}
+
+func (srv *Server) monitorAccount(ctx context.Context, session *Session) {
+	ticker := time.NewTicker(time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			allowed, err := srv.AccountAllowed(ctx, session.UserID)
+			if err == nil && !allowed {
+				session.Close()
+				return
+			}
+		}
+	}
 }
 
 // Negotiate answers POST {hub}/negotiate. Only WebSockets are offered.
 func (srv *Server) Negotiate(w http.ResponseWriter, r *http.Request) {
-	if _, ok := srv.Handler.Authenticate(r); !ok {
+	if _, ok := srv.authenticate(r); !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -110,7 +137,7 @@ func (srv *Server) Negotiate(w http.ResponseWriter, r *http.Request) {
 
 // ServeWS upgrades the request and runs the hub protocol until the client disconnects.
 func (srv *Server) ServeWS(w http.ResponseWriter, r *http.Request) {
-	userID, ok := srv.Handler.Authenticate(r)
+	userID, ok := srv.authenticate(r)
 	if !ok {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
@@ -146,6 +173,9 @@ func (srv *Server) ServeWS(w http.ResponseWriter, r *http.Request) {
 		<-writerDone
 	}()
 
+	if srv.AccountAllowed != nil {
+		go srv.monitorAccount(ctx, session)
+	}
 	srv.readLoop(ctx, ws, session)
 }
 

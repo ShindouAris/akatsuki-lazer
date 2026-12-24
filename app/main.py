@@ -3,6 +3,7 @@
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -22,12 +23,15 @@ from app.api.internal.spectator import router as internal_spectator_router
 from app.api.v2 import router as api_v2_router
 from app.api.v2.comments import pages as discussion_pages
 from app.api.v2.news import pages as news_pages
+from app.api.v2.moderation import pages as moderation_pages
 from app.api.v2.oauth import router as oauth_router
 from app.api.v2.profile_assets import assets_router
 from app.api.v2.users import root_registration_router
+from app.api.v2.verification import pages as verification_pages
 from app.core.config import get_settings
 from app.core.database import async_session_maker, close_db
 from app.core.error import OsuError
+from app.core.operability import PublicHTTPMiddleware, operations_router
 
 # from app.core.database import init_db
 from app.services.active_board import ActiveBoard, set_active_board
@@ -39,6 +43,9 @@ from app.services.score_worker import get_score_worker
 from .logger import LOGGING_CONFIG, setup_logger
 
 settings = get_settings()
+debug = settings.debug and settings.server_mode != "production"
+website = urlsplit(settings.website_url)
+website_origin = f"{website.scheme}://{website.netloc}"
 logger = logging.getLogger(__name__)
 
 
@@ -63,6 +70,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     score_worker.on_processed = (
         notify_score_processed if settings.use_external_spectator else send_user_score_processed
     )
+    app.state.rate_limit_redis = hub_state.redis
+    if settings.email_verification_required and not (settings.smtp_host and settings.smtp_from):
+        raise RuntimeError("Email verification requires SMTP_HOST and SMTP_FROM")
     leaderboard = Leaderboard(hub_state.redis)
     set_leaderboard(leaderboard)  # profiles read live ranks from it
     set_active_board(ActiveBoard(hub_state.redis))  # which board (vanilla / RX / AP) each player is on
@@ -92,24 +102,28 @@ app = FastAPI(
     description="Python implementation of osu! lazer server",
     version="0.1.0",
     lifespan=lifespan,
-    docs_url="/api/docs" if settings.debug else None,
-    redoc_url="/api/redoc" if settings.debug else None,
+    docs_url="/api/docs" if debug else None,
+    redoc_url="/api/redoc" if debug else None,
     redirect_slashes=False,  # Don't redirect /me/ to /me - loses auth headers
 )
 
 # Add CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Configure appropriately for production
+    allow_origins=[website_origin] if settings.server_mode == "production" else ["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
 # Include API routes
+app.add_middleware(PublicHTTPMiddleware)
+app.include_router(operations_router)
 app.include_router(api_v2_router)
 app.include_router(news_pages)
 app.include_router(discussion_pages)
+app.include_router(moderation_pages)
+app.include_router(verification_pages)
 
 # Include root registration endpoint for osu! compatibility (/users)
 app.include_router(root_registration_router, tags=["Users"])
@@ -212,7 +226,7 @@ async def global_exception_handler(request: Request, exc: Exception) -> JSONResp
         content={
             "error": "internal_server_error",
             "message": (
-                str(exc) if settings.debug else "An internal server error occurred"
+                str(exc) if debug else "An internal server error occurred"
             ),
         },
     )
@@ -232,10 +246,10 @@ if __name__ == "__main__":
         "app.main:app",
         host=settings.host,
         port=settings.port,
-        reload=settings.debug,
+        reload=debug,
         log_config=LOGGING_CONFIG,
         ssl_keyfile=settings.ssl_keyfile if settings.ssl else None,
         ssl_certfile=settings.ssl_certfile if settings.ssl else None,
         proxy_headers=True,  # behind nginx / Cloudflare: trust X-Forwarded-* for client IP and scheme
-        forwarded_allow_ips="*",
+        forwarded_allow_ips=settings.forwarded_allow_ips,
     )

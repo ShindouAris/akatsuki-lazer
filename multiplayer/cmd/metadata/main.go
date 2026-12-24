@@ -58,7 +58,7 @@ func main() {
 		&metadata.PythonAPI{BaseURL: apiURL, APIKey: key, Client: httpClient},
 		&metadata.RedisUpdates{Client: rdb})
 
-	server := &signalr.Server{Handler: hub}
+	server := &signalr.Server{Handler: hub, AccountAllowed: auth.AccountCheck(apiURL, key, httpClient)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /metadata/negotiate", server.Negotiate)
 	mux.HandleFunc("GET /metadata", server.ServeWS)

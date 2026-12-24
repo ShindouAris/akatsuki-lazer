@@ -1,0 +1,129 @@
+﻿<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moderation</title>
+<main>
+  <h1>Moderation</h1>
+  <form id="connect">
+    <label>Moderator access token <input name="token" type="password" required autocomplete="off"></label>
+    <button type="submit">Connect</button>
+    <button id="disconnect" type="button">Disconnect</button>
+  </form>
+  <p id="status" role="status"></p>
+  <section id="dashboard" hidden>
+    <h2>Overview</h2>
+    <dl id="overview"></dl>
+    <h2>Open reports</h2>
+    <ul id="reports"></ul>
+    <button id="more" type="button" hidden>Load older reports</button>
+    <h2>Account action</h2>
+    <form id="sanction">
+      <p><label>User ID <input name="user" type="number" min="1" required></label></p>
+      <p><label>Action
+        <select name="action">
+          <option value="restrict">Restrict</option>
+          <option value="ban">Ban</option>
+          <option value="unrestrict">Lift restriction</option>
+          <option value="silence">Silence</option>
+          <option value="unsilence">End silence</option>
+        </select>
+      </label></p>
+      <p id="duration" hidden><label>Minutes <input name="minutes" type="number" min="1" max="525600"></label></p>
+      <p><label>Reason <textarea name="reason" rows="3" maxlength="2000" required></textarea></label></p>
+      <button type="submit">Record action</button>
+    </form>
+  </section>
+</main>
+<script nonce="__NONCE__">
+"use strict";
+const $ = id => document.getElementById(id);
+let token = "";
+let before = null;
+async function api(path, options = {}) {
+  const response = await fetch("/api/v2/admin/" + path, {
+    ...options, cache: "no-store", headers: {
+      Authorization: "Bearer " + token, ...(options.headers || {})
+    }
+  });
+  if (!response.ok) throw new Error("Request failed (HTTP " + response.status + ").");
+  return response.status === 204 ? null : response.json();
+}
+async function showReports(append = false) {
+  const data = await api("reports" + (append && before ? "?before=" + before : ""));
+  before = data.next_before;
+  $("more").hidden = before === null;
+  if (!append) $("reports").replaceChildren();
+  for (const report of data.reports) {
+    const entry = document.createElement("li");
+    entry.append("#" + report.id + " " + report.reportable_type + " " + report.reportable_id +
+      " — " + report.reason + (report.comments ? ": " + report.comments : "") + " ");
+    const review = document.createElement("button");
+    review.type = "button";
+    review.textContent = "Mark reviewed";
+    review.addEventListener("click", () => perform(async () => {
+      await api("reports/" + report.id + "/review", { method: "PUT" });
+      await refresh();
+    }));
+    entry.append(review);
+    $("reports").append(entry);
+  }
+}
+async function refresh() {
+  const counts = await api("overview");
+  $("overview").replaceChildren();
+  for (const [key, label] of [["users", "Users"], ["restricted_users", "Restricted users"], ["open_reports", "Open reports"]]) {
+    const field = document.createElement("dt");
+    const value = document.createElement("dd");
+    field.textContent = label;
+    value.textContent = counts[key];
+    $("overview").append(field, value);
+  }
+  await showReports();
+}
+async function perform(action) {
+  try { await action(); }
+  catch (error) { $("status").textContent = error.message; }
+}
+$("connect").addEventListener("submit", event => {
+  event.preventDefault();
+  token = new FormData(event.currentTarget).get("token").trim();
+  event.currentTarget.reset();
+  $("dashboard").hidden = true;
+  perform(async () => {
+    await refresh();
+    $("dashboard").hidden = false;
+    $("status").textContent = "Connected.";
+  });
+});
+$("disconnect").addEventListener("click", () => {
+  token = "";
+  before = null;
+  $("overview").replaceChildren();
+  $("reports").replaceChildren();
+  $("dashboard").hidden = true;
+  $("status").textContent = "Disconnected.";
+});
+$("more").addEventListener("click", () => perform(() => showReports(true)));
+const sanction = $("sanction");
+sanction.elements.action.addEventListener("change", () => {
+  const silence = sanction.elements.action.value === "silence";
+  $("duration").hidden = !silence;
+  sanction.elements.minutes.required = silence;
+});
+sanction.addEventListener("submit", event => {
+  event.preventDefault();
+  const form = new FormData(sanction);
+  const body = { action: form.get("action"), reason: form.get("reason") };
+  if (body.action === "silence") body.minutes = Number(form.get("minutes"));
+  perform(async () => {
+    const result = await api("users/" + Number(form.get("user")) + "/sanctions", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+    });
+    $("status").textContent = result.leaderboard_synced === false
+      ? "Action recorded. Leaderboard cache needs reconciliation." : "Action recorded.";
+    await refresh();
+  });
+});
+</script>
+</html>

@@ -7,6 +7,11 @@ import logging
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.websockets import WebSocketState
 
+from time import monotonic
+
+from app.core.config import get_settings
+from app.core.database import async_session_maker
+from app.models.user import User
 from app.api.deps import CurrentUser
 from app.core.security import decode_token
 from app.services.chat import connections
@@ -56,15 +61,33 @@ async def notifications_websocket(websocket: WebSocket) -> None:
     - No handshake required, just send/receive JSON
     - Server sends periodic ping events while idle
     """
+    user_id = _user_id_of(websocket)
+    settings = get_settings()
+    check_account = user_id is not None and (settings.server_mode == "production" or settings.email_verification_required)
+
+    async def allowed() -> bool:
+        async with async_session_maker() as db:
+            user = await db.get(User, user_id)
+            return bool(user and user.is_active and not user.is_restricted
+                        and (not settings.email_verification_required or user.email_verified_at is not None))
+
+    if check_account and not await allowed():
+        await websocket.close(code=1008)
+        return
+    next_check = monotonic() + 60
     await websocket.accept()
     logger.info("Notifications WebSocket connected")
 
     # Who is connected decides who gets chat messages. Without a valid token the socket still works, without chat.
-    user_id = _user_id_of(websocket)
     connection = connections.register(user_id, websocket) if user_id is not None else None
 
     try:
         while True:
+            if check_account and monotonic() >= next_check:
+                if not await allowed():
+                    await websocket.close(code=1008)
+                    break
+                next_check = monotonic() + 60
             try:
                 # Wait for messages with timeout, send keepalive if needed
                 if websocket.client_state != WebSocketState.CONNECTED:
