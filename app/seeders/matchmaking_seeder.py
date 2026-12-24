@@ -185,7 +185,7 @@ class MatchmakingSeeder(Seeder):
     ) -> dict[str, Any] | None:
         url = f"{self._metadata_url}/beatmapset/{set_id}"
         try:
-            response = await client.get(url)
+            response = await client.get(url, follow_redirects=True)
             if response.status_code == 404:
                 self.warn(f"beatmapset {set_id} was not found at {self._metadata_url}, skipped")
                 return None
