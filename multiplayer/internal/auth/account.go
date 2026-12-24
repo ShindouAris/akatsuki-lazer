@@ -13,6 +13,9 @@ func AccountCheck(apiURL, key string, client *http.Client) func(context.Context,
 	if apiURL == "" {
 		return nil
 	}
+	if client == nil {
+		client = http.DefaultClient
+	}
 	return func(ctx context.Context, userID int32) (bool, error) {
 		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
