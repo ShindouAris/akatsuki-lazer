@@ -24,7 +24,7 @@ import redis.asyncio as redis
 
 from app.core.config import get_settings
 from app.protocol.enums import UserStatus
-from app.protocol.models import FrameDataBundle, SpectatorState, UserActivity, UserPresence
+from app.protocol.models import FrameDataBundle, LegacyReplayFrame, SpectatorState, UserActivity, UserPresence
 
 logger = logging.getLogger(__name__)
 
@@ -321,7 +321,7 @@ class HubStateService:
         await self.redis.expire(key, TTL_REPLAY_FRAMES)
         return length
 
-    async def get_replay_frame_bundles(self, score_token: int) -> list[FrameDataBundle]:
+    async def get_replay_frame_bundles(self, score_token: int, *, frames_only: bool = False) -> list[FrameDataBundle]:
         """Get all buffered replay frame bundles for a score token."""
         key = f"{PREFIX_REPLAY_FRAMES}{score_token}"
         values = await self.redis.lrange(key, 0, -1)
@@ -335,8 +335,15 @@ class HubStateService:
                 else:
                     # written by the external spectator service: base64 of the msgpack bundle
                     payload = msgpack.unpackb(base64.b64decode(text), raw=False, strict_map_key=False)
-                bundles.append(FrameDataBundle.from_msgpack(payload))
-            except (json.JSONDecodeError, ValueError, TypeError, msgpack.exceptions.UnpackException) as exc:
+                if frames_only:
+                    # The replay writer uses the score submission's metadata and only needs frame inputs.
+                    frames = payload[1] if isinstance(payload, list) else payload["frames"]
+                    if not isinstance(frames, list) or any(not isinstance(frame, (list, dict)) for frame in frames):
+                        raise ValueError("Invalid replay frame array")
+                    bundles.append(FrameDataBundle(frames=[LegacyReplayFrame.from_msgpack(f) for f in frames]))
+                else:
+                    bundles.append(FrameDataBundle.from_msgpack(payload))
+            except (ValueError, TypeError, AttributeError, IndexError, KeyError, msgpack.exceptions.UnpackException) as exc:
                 logger.warning(
                     "Failed to decode replay frame bundle for token %s: %s",
                     score_token,

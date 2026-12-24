@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/vmihailenco/msgpack/v5"
+	"github.com/vmihailenco/msgpack/v5/msgpcode"
 )
 
 // The messages of the spectator hub are MessagePack arrays whose index is the [Key(n)] of the C# class. The
@@ -25,18 +26,96 @@ const (
 
 const (
 	headerReceivedTime = 6
+	headerMods         = 7
 	headerLength       = 8 // the mods are the last key; older clients may leave it out
+	stateMods          = 2
 )
 
-var errNotAnArray = errors.New("not a msgpack array")
-
-// splitArray decodes an array into its raw elements. A nil element comes back as an empty slice.
-func splitArray(raw msgpack.RawMessage) ([]msgpack.RawMessage, error) {
-	var elements []msgpack.RawMessage
-	if err := msgpack.Unmarshal(raw, &elements); err != nil {
-		return nil, fmt.Errorf("%w: %v", errNotAnArray, err)
+func readArray(dec *msgpack.Decoder, readElement func(int) error) error {
+	count, err := dec.DecodeArrayLen()
+	if err != nil {
+		return err
 	}
-	return elements, nil
+	for index := 0; index < count; index++ {
+		if err := readElement(index); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// osu! writes each settings key and value after an array header containing the
+// number of pairs. Generic MessagePack decoders stop halfway through this field.
+func skipMods(dec *msgpack.Decoder) error {
+	return readArray(dec, func(int) error {
+		return readArray(dec, func(index int) error {
+			code, err := dec.PeekCode()
+			if err != nil {
+				return err
+			}
+			if index != 1 || !msgpcode.IsFixedArray(code) && code != msgpcode.Array16 && code != msgpcode.Array32 {
+				return dec.Skip()
+			}
+			return readArray(dec, func(int) error {
+				if _, err := dec.DecodeString(); err != nil {
+					return err
+				}
+				return dec.Skip()
+			})
+		})
+	})
+}
+
+func skipField(dec *msgpack.Decoder, index, modsIndex int) error {
+	if index == modsIndex {
+		return skipMods(dec)
+	}
+	return dec.Skip()
+}
+
+func splitKnownArray(raw msgpack.RawMessage, skip func(*msgpack.Decoder, int) error) ([]msgpack.RawMessage, error) {
+	reader := bytes.NewReader(raw)
+	dec := msgpack.NewDecoder(reader)
+	var parts []msgpack.RawMessage
+	err := readArray(dec, func(index int) error {
+		start := len(raw) - reader.Len()
+		if err := skip(dec, index); err != nil {
+			return err
+		}
+		parts = append(parts, raw[start:len(raw)-reader.Len()])
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	if reader.Len() != 0 {
+		return nil, errors.New("unexpected data after spectator array")
+	}
+	return parts, nil
+}
+
+func skipBundleField(dec *msgpack.Decoder, index int) error {
+	if index == 0 {
+		return readArray(dec, func(index int) error { return skipField(dec, index, headerMods) })
+	}
+	return dec.Skip()
+}
+
+func skipStateField(dec *msgpack.Decoder, index int) error {
+	return skipField(dec, index, stateMods)
+}
+
+// SkipArgument lets SignalR retain complete spectator arguments containing configured mods.
+func (h *Hub) SkipArgument(target string, index int, dec *msgpack.Decoder) (bool, error) {
+	switch {
+	case target == "SendFrameData" && index == 0, target == "SendFrameDataV2" && index == 1:
+		return true, readArray(dec, func(index int) error { return skipBundleField(dec, index) })
+	case (target == "BeginPlaySession" || target == "BeginPlaySessionV2") && index == 1,
+		target == "EndPlaySession" && index == 0:
+		return true, readArray(dec, func(index int) error { return skipStateField(dec, index) })
+	default:
+		return false, nil
+	}
 }
 
 // joinArray encodes raw elements back into an array. Empty elements are nil.
@@ -72,17 +151,17 @@ func stampBundle(bundle msgpack.RawMessage, now time.Time) (msgpack.RawMessage, 
 	if err != nil {
 		return nil, err
 	}
-	return setReceivedTime(bundle, stamp)
+	return rewriteBundle(bundle, stamp, false)
 }
 
 // storableBundle is the bundle as kept for the replay: the receive time is left empty (a msgpack timestamp
 // cannot live in the Python side's stored form, and it is set again when the frames are read back).
 func storableBundle(bundle msgpack.RawMessage) (msgpack.RawMessage, error) {
-	return setReceivedTime(bundle, nil)
+	return rewriteBundle(bundle, nil, true)
 }
 
-func setReceivedTime(bundle msgpack.RawMessage, stamp msgpack.RawMessage) (msgpack.RawMessage, error) {
-	parts, err := splitArray(bundle)
+func rewriteBundle(bundle msgpack.RawMessage, stamp msgpack.RawMessage, forStorage bool) (msgpack.RawMessage, error) {
+	parts, err := splitKnownArray(bundle, skipBundleField)
 	if err != nil {
 		return nil, err
 	}
@@ -90,7 +169,9 @@ func setReceivedTime(bundle msgpack.RawMessage, stamp msgpack.RawMessage) (msgpa
 		return nil, errors.New("frame bundle needs a header and frames")
 	}
 
-	header, err := splitArray(parts[0])
+	header, err := splitKnownArray(parts[0], func(dec *msgpack.Decoder, index int) error {
+		return skipField(dec, index, headerMods)
+	})
 	if err != nil {
 		return nil, fmt.Errorf("frame header: %w", err)
 	}
@@ -98,6 +179,11 @@ func setReceivedTime(bundle msgpack.RawMessage, stamp msgpack.RawMessage) (msgpa
 		header = append(header, nil)
 	}
 	header[headerReceivedTime] = stamp
+	if forStorage {
+		// The replay writer uses the submitted score's mods. Strip the wire-only
+		// formatter's output so JSON and standard MessagePack readers receive valid data.
+		header[headerMods] = nil
+	}
 
 	if parts[0], err = joinArray(header); err != nil {
 		return nil, err
@@ -107,12 +193,12 @@ func setReceivedTime(bundle msgpack.RawMessage, stamp msgpack.RawMessage) (msgpa
 
 // stateFields reads the beatmap and ruleset a SpectatorState says the player is on. Either may be absent.
 func stateFields(state msgpack.RawMessage) (beatmapID, rulesetID *int32, err error) {
-	parts, err := splitArray(state)
+	parts, err := splitKnownArray(state, skipStateField)
 	if err != nil {
 		return nil, nil, err
 	}
 	read := func(index int) (*int32, error) {
-		if len(parts) <= index || len(parts[index]) == 0 {
+		if len(parts) <= index {
 			return nil, nil
 		}
 		var value *int32
@@ -132,7 +218,7 @@ func stateFields(state msgpack.RawMessage) (beatmapID, rulesetID *int32, err err
 
 // withState returns the SpectatorState with its State key (index 3) replaced.
 func withState(state msgpack.RawMessage, value int) (msgpack.RawMessage, error) {
-	parts, err := splitArray(state)
+	parts, err := splitKnownArray(state, skipStateField)
 	if err != nil {
 		return nil, err
 	}
@@ -148,7 +234,7 @@ func withState(state msgpack.RawMessage, value int) (msgpack.RawMessage, error) 
 // finishedState turns the state a play ended with into the one spectators are told: a play that was still
 // "playing" at the end was abandoned.
 func finishedState(state msgpack.RawMessage) (msgpack.RawMessage, error) {
-	parts, err := splitArray(state)
+	parts, err := splitKnownArray(state, skipStateField)
 	if err != nil {
 		return nil, err
 	}

@@ -40,6 +40,15 @@ type Message struct {
 
 // Decode splits a binary frame into hub messages. Unknown message types are returned with only Type set.
 func Decode(frame []byte) ([]Message, error) {
+	return decode(frame, nil)
+}
+
+// argumentSkipper handles arguments whose wire format needs knowledge of the target's schema.
+type argumentSkipper interface {
+	SkipArgument(target string, index int, decoder *msgpack.Decoder) (bool, error)
+}
+
+func decode(frame []byte, skipper argumentSkipper) ([]Message, error) {
 	var messages []Message
 	for offset := 0; offset < len(frame); {
 		size, n, err := readVarint(frame[offset:])
@@ -50,7 +59,13 @@ func Decode(frame []byte) ([]Message, error) {
 		if size > len(frame)-offset {
 			return messages, errors.New("signalr: truncated message")
 		}
-		message, err := decodeOne(frame[offset : offset+size])
+		body := frame[offset : offset+size]
+		var message Message
+		if skipper == nil {
+			message, err = decodeOne(body)
+		} else {
+			message, err = decodeWithArguments(body, skipper)
+		}
 		if err != nil {
 			return messages, err
 		}
@@ -58,6 +73,55 @@ func Decode(frame []byte) ([]Message, error) {
 		offset += size
 	}
 	return messages, nil
+}
+
+func decodeWithArguments(body []byte, skipper argumentSkipper) (Message, error) {
+	reader := bytes.NewReader(body)
+	decoder := msgpack.NewDecoder(reader)
+	length, err := decoder.DecodeArrayLen()
+	if err != nil || length < 1 {
+		return Message{}, errors.New("signalr: malformed message array")
+	}
+	messageType, err := decoder.DecodeInt()
+	if err != nil {
+		return Message{}, err
+	}
+	message := Message{Type: messageType}
+	if message.Type != TypeInvocation {
+		return message, nil
+	}
+	if length < 5 {
+		return Message{}, errors.New("signalr: invocation too short")
+	}
+	if err := decoder.Skip(); err != nil {
+		return Message{}, err
+	}
+	if err := decoder.Decode(&message.InvocationID); err != nil {
+		return Message{}, err
+	}
+	if message.Target, err = decoder.DecodeString(); err != nil {
+		return Message{}, err
+	}
+	count, err := decoder.DecodeArrayLen()
+	if err != nil || count > reader.Len() {
+		return Message{}, errors.New("signalr: malformed arguments array")
+	}
+	for index := 0; index < count; index++ {
+		start := len(body) - reader.Len()
+		handled, err := skipper.SkipArgument(message.Target, index, decoder)
+		if err == nil && !handled {
+			err = decoder.Skip()
+		}
+		if err != nil {
+			return Message{}, fmt.Errorf("signalr: bad argument %d for %s: %w", index, message.Target, err)
+		}
+		raw := msgpack.RawMessage(body[start : len(body)-reader.Len()])
+		if bytes.Equal(raw, []byte{0xc0}) {
+			raw = nil
+		}
+		message.Args = append(message.Args, raw)
+	}
+	return message, nil
 }
 
 func decodeOne(data []byte) (Message, error) {

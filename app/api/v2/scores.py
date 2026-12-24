@@ -567,7 +567,7 @@ async def submit_score(
     # Persist replay buffered from spectator frame stream for successful plays only.
     try:
         hub_state = await get_hub_state_service()
-        replay_bundles = await hub_state.get_replay_frame_bundles(token.id)
+        replay_bundles = await hub_state.get_replay_frame_bundles(token.id, frames_only=True)
         is_failed_score = (not score_data.passed) or score_data.rank.strip().upper() == "F"
 
         if is_failed_score:

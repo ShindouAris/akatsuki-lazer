@@ -224,6 +224,50 @@ func TestRejectedPlayIsNotBroadcast(t *testing.T) {
 	}
 }
 
+func TestConfiguredModsDoNotConsumeReplayFrames(t *testing.T) {
+	e := newEnv(t, fakeBackend{})
+	player := e.connect(t, 1)
+	// Two mods. DA's settings array declares one pair but writes a key and a value.
+	mods := append(msgpack.RawMessage{0x92, 0x92, 0xa2, 'D', 'A', 0x91, 0xab}, "circle_size"...)
+	mods = append(mods, 0x04, 0x92, 0xa2, 'R', 'X', 0x90)
+	player.send("BeginPlaySessionV2", 99, []any{10, 0, mods, 1, map[int]int{}})
+	player.send("SendFrameDataV2", 99, []any{
+		[]any{1, 1.0, 1, 1, map[int]int{}, nil, nil, mods, 123, []int{}},
+		[][]int{{125, 10, 20, 1}},
+	})
+	player.send("EndPlaySessionV2", 99, 3)
+
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		e.frames.mu.Lock()
+		closed := e.frames.closed
+		bundles := append([][]byte(nil), e.frames.bundles...)
+		e.frames.mu.Unlock()
+		if closed {
+			if len(bundles) != 1 {
+				t.Fatalf("got %d stored bundles, want 1", len(bundles))
+			}
+			var parts []msgpack.RawMessage
+			if err := msgpack.Unmarshal(bundles[0], &parts); err != nil {
+				t.Fatal(err)
+			}
+			var frames [][]int
+			if len(parts) != 2 {
+				t.Fatalf("got %d bundle fields, want 2", len(parts))
+			}
+			if err := msgpack.Unmarshal(parts[1], &frames); err != nil {
+				t.Fatal(err)
+			}
+			if len(frames) != 1 || len(frames[0]) != 4 || frames[0][0] != 125 {
+				t.Fatalf("lost input frames: %v", frames)
+			}
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("play did not finish")
+}
+
 func TestLateWatcherAndDisconnect(t *testing.T) {
 	e := newEnv(t, fakeBackend{})
 	player := e.connect(t, 1)

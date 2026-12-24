@@ -49,7 +49,7 @@ class ReplayStorageService:
         frame_bundles: list[FrameDataBundle],
     ) -> str | None:
         """Persist replay frame bundles as a legacy-compatible .osr file; returns where it was stored."""
-        if not frame_bundles:
+        if not any(bundle.frames for bundle in frame_bundles):
             return None
 
         def build() -> tuple[str, bytes]:

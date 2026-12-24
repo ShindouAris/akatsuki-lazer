@@ -322,6 +322,26 @@ async def test_replay_buffer_reads_bundles_written_by_the_external_spectator_ser
     assert len(stored) == 1 and stored[0].header.total_score == 1296
 
 
+@pytest.mark.asyncio
+async def test_replay_buffer_can_read_frames_without_decoding_header_mods() -> None:
+    import base64
+
+    import msgpack
+
+    from app.services.hub_state import HubStateService
+
+    service = HubStateService()
+    redis = _ListRedis()
+    service._redis = redis  # noqa: SLF001
+    header = [0, 0.0, 0, 0, {}, [0.0] * 5, None, [["HD", []], 0.0, ["RX", []]], ["TD", []], 0]
+    payload = [header, [[120.5, 10.0, 20.0, 5]]]
+    redis.lists["hub:replay:frames:16"] = [base64.b64encode(msgpack.packb(payload)).decode()]
+
+    (bundle,) = await service.get_replay_frame_bundles(16, frames_only=True)
+
+    assert [frame.to_msgpack() for frame in bundle.frames] == payload[1]
+
+
 def test_reconnect_restores_watch_and_sends_playing_snapshot(
     spectator_test_client: tuple[TestClient, FakeHubStateService],
 ) -> None:

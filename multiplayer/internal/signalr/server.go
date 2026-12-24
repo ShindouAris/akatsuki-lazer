@@ -237,7 +237,8 @@ func (srv *Server) readLoop(ctx context.Context, ws *websocket.Conn, s *Session)
 			continue
 		}
 
-		messages, err := Decode(data)
+		skipper, _ := srv.Handler.(argumentSkipper)
+		messages, err := decode(data, skipper)
 		if err != nil {
 			slog.Warn("dropping malformed frame", "session", s.ID, "error", err)
 			return
