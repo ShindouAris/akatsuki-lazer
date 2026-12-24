@@ -70,6 +70,7 @@ class PPCalculationParams:
     ngeki: int | None = None
     nkatu: int | None = None
     nmiss: int | None = None
+    difficulty_adjust: dict[str, float] | None = None
 
 
 class PPService:
@@ -110,6 +111,11 @@ class PPService:
                 "lazer": True,
                 "hitresult_priority": rosu_pp.HitResultPriority.Fastest,
             }
+
+            if params.difficulty_adjust:
+                # rosu takes a single legacy mask or a list of individual mods.
+                legacy_mods = [bit for bit in _MOD_BIT_VALUES.values() if params.mods & bit]
+                performance_kwargs["mods"] = [*legacy_mods, {"acronym": "DA", "settings": params.difficulty_adjust}]
 
             clock_rate = _normalize_clock_rate(params.clock_rate)
             if clock_rate is not None:
@@ -157,11 +163,11 @@ class PPService:
     def calculate_for_score(self, osu_file_path: str, score_payload: dict[str, Any]) -> dict[str, float | None]:
         """Calculate PP from a score payload produced during score submission."""
         stats = score_payload.get("statistics", {})
-        clock_rate = _extract_clock_rate_from_mods(score_payload.get("mods"))
+        mods = score_payload.get("mods")
         params = PPCalculationParams(
             mode=GameMode(score_payload.get("ruleset_id", 0)),
             mods=score_payload.get("mods_bitwise", 0),
-            clock_rate=clock_rate,
+            clock_rate=_extract_clock_rate_from_mods(mods),
             combo=score_payload.get("max_combo"),
             accuracy=score_payload.get("accuracy"),
             n300=_pick_stat(stats, "count_300", "great"),
@@ -170,6 +176,7 @@ class PPService:
             ngeki=_pick_stat(stats, "count_geki", "perfect"),
             nkatu=_pick_stat(stats, "count_katu", "good"),
             nmiss=_pick_stat(stats, "count_miss", "miss"),
+            difficulty_adjust=_extract_difficulty_adjust(mods),
         )
         return self.calculate_pp(osu_file_path, params)
 
@@ -316,6 +323,25 @@ def _extract_clock_rate_from_mods(mods: Any) -> float | None:
 
         return speed_change
 
+    return None
+
+
+def _extract_difficulty_adjust(mods: Any) -> dict[str, float] | None:
+    if not isinstance(mods, list):
+        return None
+
+    for mod in mods:
+        if not isinstance(mod, dict) or str(mod.get("acronym", "")).upper() != "DA":
+            continue
+        settings = mod.get("settings")
+        if not isinstance(settings, dict):
+            continue
+        values = {}
+        for key in ("circle_size", "approach_rate", "overall_difficulty", "drain_rate"):
+            value = settings.get(key)
+            if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+                values[key] = float(value)
+        return values or None
     return None
 
 
