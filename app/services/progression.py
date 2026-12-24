@@ -12,10 +12,10 @@ from app.models.score import Score
 from app.models.user import User, UserBadge
 
 
-async def daily_challenge_accepts_scores(db: AsyncSession, item_id: int) -> bool:
+async def scheduled_playlist_accepts_scores(db: AsyncSession, item_id: int) -> bool:
     room = await db.scalar(
         select(MultiplayerRoom).join(MultiplayerPlaylistItem, MultiplayerPlaylistItem.room_id == MultiplayerRoom.id)
-        .where(MultiplayerPlaylistItem.id == item_id, MultiplayerRoom.category == "daily_challenge")
+        .where(MultiplayerPlaylistItem.id == item_id, MultiplayerRoom.category.in_(("daily_challenge", "spotlight")))
     )
     if room is None:
         return True
@@ -126,8 +126,11 @@ async def profile_progression(db: AsyncSession, user: User, mode: int) -> dict:
     pinned_scores = await db.scalar(select(func.count()).select_from(Score).where(
         Score.user_id == user.id, Score.ruleset_id == int(mode), Score.pinned_at.is_not(None),
     ))
+    from app.api.v2.teams import user_team
+
     now = datetime.now(UTC)
     return {
+        "team": await user_team(db, user.id),
         "scores_pinned_count": pinned_scores,
         "badges": [{
             "awarded_at": badge.awarded_at, "description": badge.description, "image": badge.image,

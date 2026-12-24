@@ -106,6 +106,13 @@ class MultiplayerRoom(Base):
     )
 
 
+class PlaylistParticipant(Base):
+    __tablename__ = "playlist_participants"
+
+    room_id: Mapped[int] = mapped_column(ForeignKey("multiplayer_rooms.id", ondelete="CASCADE"), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+
+
 class MultiplayerPlaylistItem(Base):
     """Playlist item in a multiplayer room."""
 

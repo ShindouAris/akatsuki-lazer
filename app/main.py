@@ -20,6 +20,8 @@ from app.api.internal.multiplayer import router as internal_multiplayer_router
 from app.api.internal.spectator import notify_score_processed
 from app.api.internal.spectator import router as internal_spectator_router
 from app.api.v2 import router as api_v2_router
+from app.api.v2.comments import pages as discussion_pages
+from app.api.v2.news import pages as news_pages
 from app.api.v2.oauth import router as oauth_router
 from app.api.v2.profile_assets import assets_router
 from app.api.v2.users import root_registration_router
@@ -106,6 +108,8 @@ app.add_middleware(
 
 # Include API routes
 app.include_router(api_v2_router)
+app.include_router(news_pages)
+app.include_router(discussion_pages)
 
 # Include root registration endpoint for osu! compatibility (/users)
 app.include_router(root_registration_router, tags=["Users"])
@@ -197,16 +201,6 @@ async def get_seasonal_backgrounds() -> dict:
     """Get seasonal backgrounds."""
     # ends_at must be a valid ISO 8601 datetime - C# DateTimeOffset can't be null
     return {"backgrounds": [], "ends_at": "2099-12-31T23:59:59+00:00"}
-
-
-@app.get("/api/v2/news")
-async def get_news() -> dict:
-    """Get news posts."""
-    return {
-        "news_posts": [],
-        "news_sidebar": {"current_year": 2024, "years": [2024]},
-        "cursor_string": None,
-    }
 
 
 @app.exception_handler(Exception)

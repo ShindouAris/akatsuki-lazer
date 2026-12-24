@@ -6,8 +6,10 @@ from app.api.v2 import (
     beatmaps,
     blocks,
     chat,
+    comments,
     friends,
     me,
+    news,
     notifications,
     oauth,
     pp,
@@ -15,7 +17,9 @@ from app.api.v2 import (
     rankings,
     rooms,
     scores,
+    spotlights,
     tags,
+    teams,
     user_activity,
     user_beatmaps,
     user_scores,
@@ -29,6 +33,7 @@ router.include_router(me.router, tags=["Me"])
 router.include_router(profile_assets.router, tags=["Me"])
 router.include_router(user_activity.router, tags=["User Activity"])  # before users: /users/{id}/{mode} would eat it
 router.include_router(users.router, tags=["Users"])
+router.include_router(spotlights.router, tags=["Spotlights"])
 router.include_router(rankings.router, tags=["Rankings"])
 router.include_router(pp.router, tags=["PP"])
 router.include_router(user_beatmaps.router, tags=["User Beatmaps"])
@@ -41,3 +46,7 @@ router.include_router(notifications.router, tags=["Notifications"])
 router.include_router(friends.router, tags=["Friends"])
 router.include_router(blocks.router, tags=["Blocks"])
 router.include_router(tags.router, tags=["Tags"])
+
+router.include_router(comments.router, tags=["Comments"])
+router.include_router(news.router, tags=["News"])
+router.include_router(teams.router, tags=["Teams"])

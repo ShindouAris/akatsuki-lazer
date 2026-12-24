@@ -10,6 +10,7 @@ from alembic import context
 from app.core.database import Base
 from app.models.beatmap import *
 from app.models.chat import *
+from app.models.community import *
 from app.models.legacy import *
 from app.models.medal import *
 from app.models.multiplayer import *

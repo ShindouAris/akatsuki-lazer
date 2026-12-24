@@ -25,7 +25,7 @@ from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerScore
 from app.models.score import Score, ScoreToken
 from app.models.user import GameMode, User
 from app.protocol.models import MultiplayerRoomScoreSetEvent
-from app.services.progression import daily_challenge_accepts_scores
+from app.services.progression import scheduled_playlist_accepts_scores
 from app.services.active_board import get_active_board
 from app.services.beatmaps import BeatmapService
 from app.services.hub_state import get_hub_state_service
@@ -401,8 +401,8 @@ async def submit_score(
             message="Score token not found or already used",
         )
 
-    if token.playlist_item_id is not None and not await daily_challenge_accepts_scores(db, token.playlist_item_id):
-        raise OsuError(code=403, error="Daily Challenge is closed", message="Daily Challenge is closed")
+    if token.playlist_item_id is not None and not await scheduled_playlist_accepts_scores(db, token.playlist_item_id):
+        raise OsuError(code=403, error="Scheduled playlist is closed", message="Scheduled playlist is closed")
 
     # Fetch beatmap (should already exist from token creation, but verify)
     service = BeatmapService(db)

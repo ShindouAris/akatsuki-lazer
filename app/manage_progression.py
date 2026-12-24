@@ -27,6 +27,10 @@ async def main() -> None:
     daily = commands.add_parser("daily")
     daily.add_argument("day", type=date.fromisoformat)
     daily.add_argument("beatmap_id", type=int)
+    spotlight = commands.add_parser("spotlight")
+    spotlight.add_argument("room_id", type=int)
+    spotlight.add_argument("start", type=utc_datetime)
+    spotlight.add_argument("end", type=utc_datetime)
     season = commands.add_parser("season")
     season.add_argument("pool_id", type=int)
     season.add_argument("name")
@@ -62,6 +66,18 @@ async def main() -> None:
             db.add(room)
             await db.flush()
             db.add(MultiplayerPlaylistItem(room_id=room.id, beatmap_id=beatmap.id, ruleset_id=int(beatmap.mode)))
+            print(room.id)
+        elif args.command == "spotlight":
+            room = await db.get(MultiplayerRoom, args.room_id)
+            if room is None or room.type != RoomType.PLAYLISTS or room.category == "daily_challenge":
+                parser.error("Select an ordinary playlist room")
+            if args.start >= args.end:
+                parser.error("The spotlight must end after it starts")
+            if len({item.ruleset_id for item in room.playlist_items}) != 1:
+                parser.error("A spotlight must have items from exactly one ruleset")
+            room.category = "spotlight"
+            room.starts_at = args.start
+            room.ends_at = args.end
             print(room.id)
         elif args.command == "season":
             pool = await db.get(MatchmakingPool, args.pool_id)

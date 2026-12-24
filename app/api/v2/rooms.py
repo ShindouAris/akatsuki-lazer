@@ -1,12 +1,13 @@
 """Multiplayer room endpoints."""
 
 import json
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Form, Query, status
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import ActiveUser, DbSession
+from app.api.deps import ActiveUser, DbSession, OptionalUser
 from app.api.v2.beatmaps import _beatmap_to_compact, create_score_token
 from app.api.v2.schemas import (
     ModResponse,
@@ -24,11 +25,13 @@ from app.models.multiplayer import (
     MultiplayerPlaylistItem,
     MultiplayerRoom,
     MultiplayerScore,
+    PlaylistParticipant,
     RoomStatus,
+    RoomType,
 )
 from app.models.score import Score, ScoreToken
 from fastapi import HTTPException
-from app.models.user import GameMode, User
+from app.models.user import GameMode, User, UserRelation
 from app.services.beatmaps import BeatmapService
 
 router = APIRouter()
@@ -198,8 +201,8 @@ async def create_room(
     request: MultiplayerRoomCreateRequest,
 ) -> MultiplayerRoomResponse:
     """Create a new multiplayer room."""
-    if request.category == "daily_challenge":
-        raise HTTPException(403, "Daily Challenge rooms are scheduled by the server")
+    if request.category in ("daily_challenge", "spotlight"):
+        raise HTTPException(403, "This room category is managed by the server")
     # Create room
     room = MultiplayerRoom(
         host_id=user.id,
@@ -217,6 +220,9 @@ async def create_room(
     )
     db.add(room)
     await db.flush()
+
+    if room.type == RoomType.PLAYLISTS:
+        db.add(PlaylistParticipant(room_id=room.id, user_id=user.id))
 
     # Add playlist items
     for i, item_data in enumerate(request.playlist):
@@ -268,7 +274,7 @@ async def join_room(
     result = await db.execute(
         select(MultiplayerRoom)
         .options(selectinload(MultiplayerRoom.playlist_items))
-        .where(MultiplayerRoom.id == room_id),
+        .where(MultiplayerRoom.id == room_id).with_for_update(),
     )
     room = result.scalar_one_or_none()
 
@@ -293,14 +299,18 @@ async def join_room(
             message="Invalid password",
         )
 
-    if room.participant_count >= room.max_participants:
+    if room.type == RoomType.PLAYLISTS and await db.get(PlaylistParticipant, (room_id, user_id)):
+        return await _get_room_response(db, room)
+
+    if room.max_participants is not None and room.max_participants > 0 and room.participant_count >= room.max_participants:
         raise OsuError(
             code=status.HTTP_400_BAD_REQUEST,
             error="Room is full",
             message="Room is full",
         )
 
-    # TODO: Track room participants properly
+    if room.type == RoomType.PLAYLISTS:
+        db.add(PlaylistParticipant(room_id=room_id, user_id=user_id))
     room.participant_count += 1
 
     return await _get_room_response(db, room)
@@ -322,7 +332,7 @@ async def leave_room(
         )
 
     result = await db.execute(
-        select(MultiplayerRoom).where(MultiplayerRoom.id == room_id),
+        select(MultiplayerRoom).where(MultiplayerRoom.id == room_id).with_for_update(),
     )
     room = result.scalar_one_or_none()
 
@@ -333,7 +343,12 @@ async def leave_room(
             message="Room not found",
         )
 
-    # TODO: Track room participants properly
+    if room.type == RoomType.PLAYLISTS:
+        participant = await db.get(PlaylistParticipant, (room_id, user_id))
+        if participant is not None:
+            await db.delete(participant)
+            room.participant_count = max(0, room.participant_count - 1)
+        return
     room.participant_count = max(0, room.participant_count - 1)
 
     # Close room if empty
@@ -341,30 +356,87 @@ async def leave_room(
         room.status = RoomStatus.CLOSED
 
 
+@router.delete("/rooms/{room_id}", status_code=204)
+async def close_playlist(db: DbSession, user: ActiveUser, room_id: int) -> None:
+    room = await db.scalar(select(MultiplayerRoom).where(MultiplayerRoom.id == room_id).with_for_update())
+    if room is None or room.type != RoomType.PLAYLISTS:
+        raise HTTPException(404, "Playlist room not found")
+    if room.host_id != user.id or room.category == "daily_challenge":
+        raise HTTPException(403, "Only the playlist owner can close this room")
+    if room.status != RoomStatus.CLOSED:
+        room.status = RoomStatus.CLOSED
+        now = datetime.now(UTC)
+        if room.ends_at is None or room.ends_at.replace(tzinfo=room.ends_at.tzinfo or UTC) > now:
+            room.ends_at = now
+
+
 @router.get("/rooms/{room_id}/leaderboard")
 async def get_room_leaderboard(
     db: DbSession,
+    user: OptionalUser,
     room_id: int,
     limit: int = Query(50, ge=1, le=100),
 ) -> dict:
-    """Get the leaderboard for a multiplayer room."""
-    result = await db.execute(
-        select(MultiplayerRoom).where(MultiplayerRoom.id == room_id),
-    )
-    room = result.scalar_one_or_none()
+    return await room_leaderboard(db, user, room_id, limit)
 
-    if not room:
-        raise OsuError(
-            code=status.HTTP_404_NOT_FOUND,
-            error="Room not found",
-            message="Room not found",
+
+async def room_leaderboard(
+    db: DbSession, user: OptionalUser, room_id: int, limit: int, *, friends_only: bool = False,
+) -> dict:
+    """Sum each player's best passing attempt on each playlist item."""
+    room = await db.get(MultiplayerRoom, room_id)
+    if room is None:
+        raise HTTPException(404, "Room not found")
+
+    entry = MultiplayerScore
+    attempts = select(
+        entry.user_id, entry.passed, entry.total_score, entry.accuracy, entry.pp,
+        func.row_number().over(
+            partition_by=(entry.user_id, entry.playlist_item_id),
+            order_by=(entry.passed.desc(), entry.total_score.desc(), entry.id.asc()),
+        ).label("placement"),
+    ).where(entry.room_id == room_id)
+    if room.category == "spotlight":
+        attempts = attempts.where(entry.created_at >= room.starts_at, entry.created_at < room.ends_at)
+    attempts = attempts.subquery()
+    best = attempts.c.passed.is_(True) & (attempts.c.placement == 1)
+    aggregated = select(
+        attempts.c.user_id, func.count().label("attempts"),
+        func.count().filter(best).label("completed"),
+        func.sum(case((best, attempts.c.total_score), else_=0)).label("total_score"),
+        func.avg(case((best, case((attempts.c.accuracy > 1, attempts.c.accuracy / 100.0),
+                                  else_=attempts.c.accuracy)))).label("accuracy"),
+        func.sum(case((best, attempts.c.pp))).label("pp"),
+    ).group_by(attempts.c.user_id).subquery()
+    standings = select(
+        aggregated, func.rank().over(order_by=aggregated.c.total_score.desc()).label("position"),
+    ).subquery()
+    query = select(standings, User).join(User, User.id == standings.c.user_id)
+    visible = query
+    if friends_only:
+        if user is None:
+            return {"leaderboard": [], "user_score": None}
+        friends = select(UserRelation.target_id).where(
+            UserRelation.user_id == user.id, UserRelation.friend.is_(True),
         )
+        visible = visible.where((User.id == user.id) | User.id.in_(friends))
+    result = (await db.execute(visible.order_by(standings.c.position, User.id).limit(limit))).all()
 
-    # TODO: Implement proper leaderboard aggregation
-    return {
-        "leaderboard": [],
-        "user_score": None,
-    }
+    def format_entry(row) -> dict:
+        return {
+            "room_id": room_id, "user_id": row.user_id, "user": UserCompact.model_validate(row.User),
+            "position": row.position, "attempts": row.attempts, "completed": row.completed,
+            "total_score": int(row.total_score), "accuracy": float(row.accuracy or 0),
+            "pp": float(row.pp) if row.pp is not None else None,
+        }
+
+    leaderboard = [format_entry(row) for row in result]
+    own = next((row for row in leaderboard if user and row["user_id"] == user.id), None)
+    if user and own is None:
+        row = (await db.execute(query.where(standings.c.user_id == user.id))).one_or_none()
+        if row is not None:
+            own = format_entry(row)
+    return {"leaderboard": leaderboard, "user_score": own}
 
 
 async def _room_item_or_404(db: DbSession, room_id: int, item_id: int) -> MultiplayerPlaylistItem:

@@ -304,9 +304,27 @@ PUT `/api/v2/me/pinned-badge` with a JSON object containing `image`, or set `ima
 to null to clear it. Full rating history is available under
 `/api/v2/users/{id}/matchmaking/{pool_id}/history`, with a `before` cursor.
 
+### Community
+
+- Lazer can read and post beatmapset comments, reply, vote and delete comments it owns. News uses
+  the same API. The editor discussion link opens a separate read-only thread for each difficulty.
+  An authenticated API client can post to that thread with comment type `beatmap_discussion`
+  and the difficulty ID.
+- Publish or update a plain-text article with
+  `python -m app.publish_news SLUG TITLE AUTHOR FILE`. The custom client opens the article on
+  the configured website. Existing clients with a hardcoded osu! news URL need the client update.
+- Playlist totals use one best passing attempt per player and item. The owner can close the playlist.
+  The migration restores hosts as initial participants in open playlists. Other players rejoin to
+  populate membership because the old room counter did not store user IDs.
+  Use `python -m app.manage_progression spotlight ROOM_ID START END` in the server environment
+  to expose an existing single-ruleset playlist as a spotlight with a UTC schedule.
+- Create teams through `POST /api/v2/teams`. Join or leave open teams through PUT or DELETE on
+  `/api/v2/teams/{id}/membership`. Profile and team lookups include local membership.
+
 ### Missing or incomplete
 
-- Forums, comments, beatmap discussions, news, wiki, spotlights, site teams.
+- Beatmap submission from the editor, nomination and modding workflow.
+- Forums, wiki, comment reporting, browser discussion posting, and team management UI.
 - The unmodified-client patch and an nginx + certbot deployment (see above) are untested.
 - Real-client testing is manual: expect rough edges when two clients play ranked play.
 

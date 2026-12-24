@@ -21,10 +21,10 @@ from app.api.v2.schemas import (
     ScoreTokenResponse,
 )
 from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
-from app.models.multiplayer import MultiplayerPlaylistItem
+from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerRoom, RoomStatus, RoomType
 from app.models.score import ScoreToken
 from app.models.user import GameMode, UserBeatmapFavorite, UserBeatmapRating
-from app.services.progression import daily_challenge_accepts_scores
+from app.services.progression import scheduled_playlist_accepts_scores
 from app.services.beatmaps import BeatmapService
 
 router = APIRouter()
@@ -607,8 +607,11 @@ async def create_score_token(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Playlist item not found",
                 )
-            if not await daily_challenge_accepts_scores(db, playlist_item.id):
-                raise HTTPException(403, "Daily Challenge is closed")
+            room = await db.get(MultiplayerRoom, playlist_item.room_id)
+            if room and room.type == RoomType.PLAYLISTS and room.status == RoomStatus.CLOSED:
+                raise HTTPException(403, "Playlist is closed")
+            if not await scheduled_playlist_accepts_scores(db, playlist_item.id):
+                raise HTTPException(403, "Scheduled playlist is closed")
             if playlist_item.freestyle:
                 base = await db.get(Beatmap, playlist_item.beatmap_id)
                 if (not base or not base.beatmapset_id or base.beatmapset_id != beatmap.beatmapset_id
