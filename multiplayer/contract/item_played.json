@@ -1,6 +1,8 @@
 {
   "owner_id": 7,
   "beatmap_id": 100,
+  "freestyle": true,
+  "teams": {"7": 0, "8": 1},
   "ruleset_id": 3,
   "required_mods": [],
   "allowed_mods": [],

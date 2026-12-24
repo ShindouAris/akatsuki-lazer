@@ -480,6 +480,14 @@ func TestSecondConnectionReplacesTheFirst(t *testing.T) {
 	if _, failure := second.call("ChangeState", int(protocol.UserReady)); !strings.Contains(failure, "NotJoinedRoomException") {
 		t.Fatalf("the new connection starts outside any room: %q", failure)
 	}
+	if _, failure := second.call("JoinRoom", toInt(created.([]any)[0])); failure != "" {
+		t.Fatal(failure)
+	}
+	other.expect("UserJoined")
+	if _, failure := second.call("LeaveRoom"); failure != "" {
+		t.Fatal(failure)
+	}
+	other.expect("UserLeft")
 }
 
 // --- transport security ---------------------------------------------------------------------------------

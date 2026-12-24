@@ -77,6 +77,8 @@ class ItemIn(BaseModel):
     beatmap_id: int
     ruleset_id: int = Field(default=0, ge=0, le=3)
     required_mods: list[dict[str, Any]] = Field(default_factory=list)
+    freestyle: bool = False
+    teams: dict[int, Literal[0, 1]] | None = None
     allowed_mods: list[dict[str, Any]] = Field(default_factory=list)
     playlist_order: int = Field(default=0, ge=0)
     expired: bool = False
@@ -124,6 +126,7 @@ class CreatedItemOut(BaseModel):
 
 
 class BeatmapOut(BaseModel):
+    beatmapset_id: int
     id: int
     checksum: str
     mode: int
@@ -151,6 +154,9 @@ def _apply_item(item: MultiplayerPlaylistItem, data: ItemIn) -> None:
     item.beatmap_id = data.beatmap_id
     item.ruleset_id = data.ruleset_id
     item.required_mods = json.dumps(data.required_mods)
+    item.freestyle = data.freestyle
+    if data.teams is not None:
+        item.teams = json.dumps(data.teams)
     item.allowed_mods = json.dumps(data.allowed_mods)
     item.playlist_order = data.playlist_order
     item.expired = data.expired
@@ -321,6 +327,7 @@ async def get_beatmap(db: DbSession, beatmap_id: int) -> BeatmapOut:
     if beatmap is None:
         raise _not_found("Beatmap")
     return BeatmapOut(
+        beatmapset_id=beatmap.beatmapset_id,
         id=beatmap.id,
         checksum=beatmap.checksum or "",
         mode=int(beatmap.mode),

@@ -315,6 +315,7 @@ class MultiplayerPlaylistItemResponse(BaseModel):
     beatmap_id: int
     ruleset_id: int
     required_mods: list[ModResponse] = Field(default_factory=list)
+    freestyle: bool = False
     allowed_mods: list[ModResponse] = Field(default_factory=list)
     playlist_order: int = 0
     played_at: datetime | None = None

@@ -645,7 +645,7 @@ func TestUserModsMustBeAllowedByTheItem(t *testing.T) {
 	}
 }
 
-func TestFreestyleStylesAreRejectedUntilImplemented(t *testing.T) {
+func TestFixedItemsRejectStyleChanges(t *testing.T) {
 	_, r, _ := lobby(t, Options{})
 	must(t, r.ChangeUserStyle(1, nil, nil))
 
@@ -877,4 +877,40 @@ func containsPrefix(events []string, prefix string) bool {
 		}
 	}
 	return false
+}
+
+func TestFreestyleOnlyAcceptsCompatibleDifficulties(t *testing.T) {
+	_, r, _ := lobby(t, Options{})
+	r.lock()
+	r.playlist[0].Freestyle = true
+	r.opts.Beatmaps = fakeBeatmaps{100: {SetID: 1}, 101: {SetID: 1, Mode: 3}, 102: {SetID: 2}}
+	r.unlock()
+	id, mode := int32(101), int32(3)
+	ready(t, r, 1)
+	must(t, r.ChangeUserStyle(1, &id, &mode))
+	u := r.Snapshot().Users[0]
+	if u.State != protocol.UserIdle || *u.BeatmapID != 101 || *u.RulesetID != 3 {
+		t.Fatal(u)
+	}
+	wrong, other := int32(0), int32(102)
+	wantError(t, r.ChangeUserStyle(1, &id, &wrong), "InvalidStateException", "Invalid")
+	wantError(t, r.ChangeUserStyle(1, &other, &mode), "InvalidStateException", "Invalid")
+	must(t, r.ChangeUserStyle(1, nil, nil))
+	if r.Snapshot().Users[0].BeatmapID != nil {
+		t.Fatal("style not cleared")
+	}
+}
+
+func TestTeamRosterSurvivesDisconnect(t *testing.T) {
+	m, r, _ := teamRoom(t, 2, 3)
+	ready(t, r, 1, 2)
+	team := teamOfUser(r, 2)
+	must(t, r.StartMatch(1))
+	must(t, m.Leave(r, 2, 2))
+	r.lock()
+	defer r.unlock()
+	teams := r.itemRecord(r.playlist[0]).Teams
+	if len(teams) != 2 || teams[2] != team {
+		t.Fatal(teams)
+	}
 }

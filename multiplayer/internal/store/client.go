@@ -106,14 +106,16 @@ type modJSON struct {
 }
 
 type itemJSON struct {
-	OwnerID       *int32    `json:"owner_id"`
-	BeatmapID     int32     `json:"beatmap_id"`
-	RulesetID     int32     `json:"ruleset_id"`
-	RequiredMods  []modJSON `json:"required_mods"`
-	AllowedMods   []modJSON `json:"allowed_mods"`
-	PlaylistOrder int       `json:"playlist_order"`
-	Expired       bool      `json:"expired"`
-	PlayedAt      *string   `json:"played_at"`
+	Freestyle     bool          `json:"freestyle"`
+	Teams         map[int32]int `json:"teams"`
+	OwnerID       *int32        `json:"owner_id"`
+	BeatmapID     int32         `json:"beatmap_id"`
+	RulesetID     int32         `json:"ruleset_id"`
+	RequiredMods  []modJSON     `json:"required_mods"`
+	AllowedMods   []modJSON     `json:"allowed_mods"`
+	PlaylistOrder int           `json:"playlist_order"`
+	Expired       bool          `json:"expired"`
+	PlayedAt      *string       `json:"played_at"`
 }
 
 type stateJSON struct {
@@ -157,6 +159,7 @@ func toItemJSON(record room.ItemRecord) itemJSON {
 		owner = &id
 	}
 	out := itemJSON{
+		Freestyle: item.Freestyle, Teams: record.Teams,
 		OwnerID:       owner,
 		BeatmapID:     item.BeatmapID,
 		RulesetID:     item.RulesetID,
@@ -286,6 +289,7 @@ func (c *Client) Lookup(ctx context.Context, beatmapID int32) (*room.Beatmap, er
 	c.cacheMu.Unlock()
 
 	var reply struct {
+		SetID      int32   `json:"beatmapset_id"`
 		Checksum   string  `json:"checksum"`
 		Mode       int32   `json:"mode"`
 		StarRating float64 `json:"star_rating"`
@@ -299,7 +303,7 @@ func (c *Client) Lookup(ctx context.Context, beatmapID int32) (*room.Beatmap, er
 		return nil, err
 	}
 
-	beatmap := &room.Beatmap{Checksum: reply.Checksum, Mode: reply.Mode, StarRating: reply.StarRating}
+	beatmap := &room.Beatmap{SetID: reply.SetID, Checksum: reply.Checksum, Mode: reply.Mode, StarRating: reply.StarRating}
 	c.cacheMu.Lock()
 	c.beatmaps[beatmapID] = cachedBeatmap{beatmap: beatmap, expires: c.cacheTime().Add(beatmapCacheTTL)}
 	c.cacheMu.Unlock()

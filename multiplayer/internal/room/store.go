@@ -38,6 +38,7 @@ type RoomState struct {
 
 // ItemRecord is a playlist item as persisted.
 type ItemRecord struct {
+	Teams    map[int32]int
 	Item     protocol.PlaylistItem
 	PlayedAt *time.Time
 }

@@ -618,7 +618,12 @@ async def create_score_token(
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Playlist item not found",
                 )
-            if playlist_item.beatmap_id != beatmap_id:
+            if playlist_item.freestyle:
+                base = await db.get(Beatmap, playlist_item.beatmap_id)
+                if (not base or not base.beatmapset_id or base.beatmapset_id != beatmap.beatmapset_id
+                        or ruleset_id not in range(4) or int(beatmap.mode) not in (0, ruleset_id)):
+                    raise HTTPException(422, "Invalid freestyle difficulty or ruleset")
+            elif playlist_item.beatmap_id != beatmap_id or ruleset_id != playlist_item.ruleset_id:
                 raise HTTPException(
                     status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                     detail="Playlist item does not match beatmap",

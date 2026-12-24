@@ -58,7 +58,7 @@ Wire types are in `internal/protocol/rankedplay.go` and are tested against bytes
 
 Team versus rooms (`internal/room/teamversus.go`) have a red and a blue team: a joining player gets the smaller
 team, `ChangeTeamRequest` (sent with `SendMatchRequest`) moves a player, and switching the room's match type
-creates or removes the teams. Team scoring in the results is not implemented.
+creates or removes the teams. The starting teams are persisted with the playlist item for the results API.
 
 The match start timer (`internal/room/matchstart.go`): the host or a referee starts one with
 `StartMatchCountdownRequest` ("Start in...") and stops it with `StopCountdownRequest`; a room with an auto start
@@ -105,10 +105,9 @@ messages. Not mutation-tested.
 ## NOT implemented (the client will see an error for these)
 
 - `MatchmakingToggleSelection` and `MatchmakingSkipToNextStage` (the old quick play rooms; ranked play replaced
-  them, so there are no quick play pools either), other `SendMatchRequest` kinds, `ChangeUserStyle` with a style
-  (freestyle)
+  them, so there are no quick play pools either), other `SendMatchRequest` kinds
 - the beatmap rating learning after a match
-- team versus, referee hub, tournament mode, auto-start countdowns for ordinary rooms
+- referee hub, tournament mode, auto-start countdowns for ordinary rooms
 - the ranked play gameplay load timeout is not announced as a `ForceGameplayStartCountdown` (it is enforced)
 - match types other than head-to-head for client-created rooms: `CreateRoom` with another type is refused
 

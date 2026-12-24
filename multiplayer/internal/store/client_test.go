@@ -201,7 +201,8 @@ func TestWireFormatMatchesTheSharedContract(t *testing.T) {
 
 	played := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
 	assertGolden(t, "item_played.json", toItemJSON(room.ItemRecord{
-		Item:     protocol.PlaylistItem{OwnerID: 7, BeatmapID: 100, RulesetID: 3, PlaylistOrder: 2, Expired: true},
+		Teams:    map[int32]int{7: 0, 8: 1},
+		Item:     protocol.PlaylistItem{Freestyle: true, OwnerID: 7, BeatmapID: 100, RulesetID: 3, PlaylistOrder: 2, Expired: true},
 		PlayedAt: &played,
 	}))
 }

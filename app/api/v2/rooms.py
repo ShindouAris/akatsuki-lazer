@@ -5,6 +5,7 @@ import json
 from fastapi import APIRouter
 from fastapi import BackgroundTasks
 from fastapi import Form
+from fastapi import HTTPException
 from fastapi import Query
 from fastapi import status
 from sqlalchemy import select
@@ -29,6 +30,7 @@ from app.models.multiplayer import MultiplayerPlaylistItem
 from app.models.multiplayer import MultiplayerRoom
 from app.models.multiplayer import MultiplayerScore
 from app.models.score import Score
+from app.models.score import ScoreToken
 from app.models.multiplayer import RoomStatus
 from app.models.user import GameMode
 from app.models.user import User
@@ -96,6 +98,7 @@ async def _get_room_response(db: DbSession, room: MultiplayerRoom) -> Multiplaye
                             settings=m.get("settings", {}),
                         ) for m in required_mods
                     ],
+                    freestyle=item.freestyle,
                     allowed_mods=[
                         ModResponse(
                             acronym=m.get("acronym", ""),
@@ -226,6 +229,7 @@ async def create_room(
             beatmap_id=item_data.get("beatmap_id"),
             ruleset_id=item_data.get("ruleset_id", 0),
             required_mods=json.dumps(item_data.get("required_mods", [])),
+            freestyle=item_data.get("freestyle", False),
             allowed_mods=json.dumps(item_data.get("allowed_mods", [])),
             playlist_order=i,
         )
@@ -419,11 +423,14 @@ async def submit_room_score(
 ) -> ScoreResponse:
     """Submit the score of a playlist item of a room."""
     item = await _room_item_or_404(db, room_id, item_id)
+    token = await db.get(ScoreToken, token_id)
+    if not token or token.playlist_item_id != item.id or token.user_id != user.id:
+        raise HTTPException(404, "Score token not found")
     return await submit_score(
         db=db,
         user=user,
         background_tasks=background_tasks,
-        beatmap_id=item.beatmap_id,
+        beatmap_id=token.beatmap_id,
         token_id=token_id,
         score_data=score_data,
     )
@@ -464,7 +471,7 @@ def _multiplayer_score_json(
         "has_replay": bool(score.has_replay) if score is not None else False,
         "ranked": bool(score.ranked) if score is not None else False,
         "ruleset_id": score.ruleset_id if score is not None else item.ruleset_id,
-        "beatmap_id": item.beatmap_id,
+        "beatmap_id": score.beatmap_id if score else item.beatmap_id,
     }
 
 
@@ -488,11 +495,19 @@ async def index_room_scores(db: DbSession, user: ActiveUser, room_id: int, item_
         _multiplayer_score_json(row, score, owner, item, position)
         for position, (row, score, owner) in enumerate(best.values(), start=1)
     ]
+    teams = json.loads(item.teams)
+    totals = [0, 0]
+    for entry in scores:
+        team = teams.get(str(entry["user_id"]))
+        if team is not None:
+            entry["team_id"] = team
+            totals[team] += best[entry["user_id"]][0].total_score
     own = next((s for s in scores if s["user_id"] == user.id), None)
     return {
         "scores": scores,
         "total": len(scores),
         "user_score": own,
+        **({"team_scores": totals} if teams else {}),
         "cursor": None,
         "params": {},
     }

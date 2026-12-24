@@ -302,7 +302,7 @@ async def test_beatmap_lookup(client: AsyncClient, db_session: AsyncSession) -> 
     found = await client.get(f"/internal/multiplayer/beatmaps/{beatmap.id}", headers=HEADERS)
 
     assert found.status_code == 200
-    assert found.json() == {"id": beatmap.id, "checksum": "deadbeef", "mode": 3, "star_rating": 5.5}
+    assert found.json() == {"beatmapset_id": beatmap.beatmapset_id, "id": beatmap.id, "checksum": "deadbeef", "mode": 3, "star_rating": 5.5}
 
 
 # --- the reason this API exists: scores submitted in a room link up --------------------------------------
@@ -351,8 +351,9 @@ async def test_a_score_set_in_a_go_room_links_to_its_playlist_item(
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("freestyle", [False, True])
 async def test_a_score_is_played_and_submitted_through_the_room_routes_the_client_uses(
-    client: AsyncClient,
+    freestyle: bool, client: AsyncClient,
     db_session: AsyncSession,
 ) -> None:
     beatmap = await make_beatmap(db_session, checksum="abc123")
@@ -363,9 +364,19 @@ async def test_a_score_is_played_and_submitted_through_the_room_routes_the_clien
     headers = {"Authorization": f"Bearer {create_token_pair(player.id, ['*']).access_token}"}
     base = f"/api/v2/rooms/{room_id}/playlist/{item_id}/scores"
 
+    if freestyle:
+        playlist = await db_session.get(MultiplayerPlaylistItem, item_id)
+        playlist.freestyle = True
+        other = await make_beatmap(db_session, checksum="other")
+        await db_session.commit()
+        data = {"beatmap_id": other.id, "beatmap_hash": "other", "ruleset_id": 0}
+        assert (await client.post(base, data=data, headers=headers)).status_code == 422
+        other.beatmapset_id = beatmap.beatmapset_id
+        await db_session.commit()
+        beatmap = other
     token = await client.post(
         base,
-        data={"version_hash": "x", "beatmap_id": beatmap.id, "beatmap_hash": "abc123", "ruleset_id": 0},
+        data={"version_hash": "x", "beatmap_id": beatmap.id, "beatmap_hash": beatmap.checksum, "ruleset_id": 0},
         headers=headers,
     )
     assert token.status_code == 200, token.text
@@ -383,9 +394,14 @@ async def test_a_score_is_played_and_submitted_through_the_room_routes_the_clien
     linked = (await db_session.execute(select(MultiplayerScore).where(MultiplayerScore.playlist_item_id == item_id))).scalar_one()
     assert linked.room_id == room_id and linked.user_id == player.id
 
+    item = await db_session.get(MultiplayerPlaylistItem, item_id)
+    item.teams = json.dumps({player.id: 1})
+    await db_session.commit()
     listed = await client.get(base, headers=headers)
     assert listed.status_code == 200, listed.text
     body = listed.json()
+    assert body["scores"][0]["beatmap_id"] == beatmap.id
+    assert body["team_scores"] == [0, 900000]
     assert body["total"] == 1
     assert body["scores"][0]["total_score"] == 900000 and body["scores"][0]["user"]["id"] == player.id
     assert body["scores"][0]["position"] == 1 and body["scores"][0]["rank"] == "A"
@@ -399,7 +415,7 @@ async def test_a_score_is_played_and_submitted_through_the_room_routes_the_clien
     # An item that belongs to another room is not found.
     wrong_room = await client.post(
         f"/api/v2/rooms/{room_id + 1000}/playlist/{item_id}/scores",
-        data={"version_hash": "x", "beatmap_id": beatmap.id, "beatmap_hash": "abc123", "ruleset_id": 0},
+        data={"version_hash": "x", "beatmap_id": beatmap.id, "beatmap_hash": beatmap.checksum, "ruleset_id": 0},
         headers=headers,
     )
     assert wrong_room.status_code == 404

@@ -19,6 +19,8 @@
     {
       "owner_id": 42,
       "beatmap_id": 5542525,
+      "freestyle": false,
+      "teams": null,
       "ruleset_id": 0,
       "required_mods": [
         {

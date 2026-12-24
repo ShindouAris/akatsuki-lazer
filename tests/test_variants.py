@@ -254,3 +254,26 @@ async def test_a_board_that_is_not_built_does_not_answer(session_maker: async_se
 
     assert await board.is_ready(OSU, Variant.VANILLA)
     assert not await board.is_ready(OSU, Variant.RELAX)
+
+@pytest.mark.asyncio
+async def test_bulk_pp_is_opt_in_and_board_scoped(session_maker, tmp_path, monkeypatch):
+    from app import recalculate_pp as bulk
+
+    monkeypatch.setattr(bulk.get_settings(), "beatmaps_path", str(tmp_path))
+    monkeypatch.setattr(bulk.PPService, "calculate_for_score", lambda self, path, data: {"pp": 101.25})
+    async with session_maker() as db:
+        beatmap = await make_beatmap(db, BeatmapStatus.RANKED)
+        user = await make_user(db, "bulk")
+        a = await make_score(db, user, beatmap, 500000, 25.0)
+        b = await make_score(db, user, beatmap, 550000, 30.0)
+        rx = await make_score(db, user, beatmap, 600000, 40.0, variant=int(Variant.RELAX))
+        await db.commit()
+        (tmp_path / "osu").mkdir()
+        (tmp_path / "osu" / f"{beatmap.id}.osu").touch()
+        assert await bulk.recalculate(db, OSU, Variant.VANILLA, batch_size=1) == (2, 2, 0)
+        assert a.pp == 25 and b.pp == 30
+        assert await bulk.recalculate(db, OSU, Variant.VANILLA, apply=True, batch_size=1) == (2, 2, 0)
+        assert a.pp == b.pp == 101.25 and rx.pp == 40
+        assert await bulk.recalculate(db, OSU, Variant.VANILLA, apply=True) == (2, 0, 0)
+        stats = (await db.scalars(select(UserStatistics))).one()
+        assert stats.pp > 100 and stats.global_rank == 1

@@ -36,6 +36,7 @@ type Events interface {
 
 // Beatmap is what a room needs to know about a beatmap to validate playlist items.
 type Beatmap struct {
+	SetID      int32
 	Checksum   string
 	Mode       int32
 	StarRating float64
@@ -95,6 +96,7 @@ type Room struct {
 
 	// What the store was last given; persist() only sends differences.
 	savedState *RoomState
+	roundTeams map[int64]map[int32]int
 	savedItems map[int64]ItemRecord
 }
 
@@ -177,7 +179,7 @@ func (r *Room) participantIDs() []int32 {
 }
 
 func (r *Room) itemRecord(p *protocol.PlaylistItem) ItemRecord {
-	record := ItemRecord{Item: *p}
+	record := ItemRecord{Item: *p, Teams: r.roundTeams[p.ID]}
 	if at, ok := r.playedAt[p.ID]; ok {
 		record.PlayedAt = &at
 	}
@@ -510,8 +512,7 @@ func (r *Room) ChangeUserMods(userID int32, mods []protocol.APIMod) error {
 	return nil
 }
 
-// ChangeUserStyle is accepted only when it clears the style; per-user beatmap styles (freestyle) are not
-// implemented yet.
+// ChangeUserStyle selects a difficulty from the current set.
 func (r *Room) ChangeUserStyle(userID int32, beatmapID, rulesetID *int32) error {
 	r.lock()
 	defer r.unlock()
@@ -520,9 +521,38 @@ func (r *Room) ChangeUserStyle(userID int32, beatmapID, rulesetID *int32) error 
 	if user == nil {
 		return invalidState("User is not in the room.")
 	}
-	if beatmapID != nil || rulesetID != nil {
-		return invalidState("Freestyle is not supported yet.")
+	if r.state != protocol.RoomOpen {
+		return invalidState("Cannot change style during play.")
 	}
+	if beatmapID != nil || rulesetID != nil {
+		current := r.currentItem()
+		if !current.Freestyle {
+			return invalidState("Style not supported for this item.")
+		}
+		if beatmapID == nil || rulesetID == nil || *beatmapID <= 0 || *rulesetID < 0 || *rulesetID > 3 {
+			return invalidState("Invalid style.")
+		}
+		if lookup := r.opts.Beatmaps; lookup != nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			base, err := lookup.Lookup(ctx, current.BeatmapID)
+			if err != nil {
+				return err
+			}
+			chosen, err := lookup.Lookup(ctx, *beatmapID)
+			if err != nil {
+				return err
+			}
+			if base == nil || chosen == nil || base.SetID <= 0 || base.SetID != chosen.SetID || (chosen.Mode != 0 && chosen.Mode != *rulesetID) {
+				return invalidState("Invalid freestyle selection.")
+			}
+		}
+	}
+	if user.State == protocol.UserReady {
+		r.changeAndBroadcastUserState(user, protocol.UserIdle)
+	}
+	user.BeatmapID, user.RulesetID = beatmapID, rulesetID
+	r.broadcast("UserStyleChanged", userID, beatmapID, rulesetID)
 	return nil
 }
 
@@ -568,8 +598,20 @@ func validateMatchType(t protocol.MatchType) error {
 }
 
 func (r *Room) handleSettingsChanged(playlistItemChanged bool) {
+	if playlistItemChanged {
+		r.resetStyles()
+	}
 	r.unreadyAll(playlistItemChanged)
 	r.broadcast("SettingsChanged", r.settings)
+}
+
+func (r *Room) resetStyles() {
+	for _, u := range r.users {
+		if u.BeatmapID != nil || u.RulesetID != nil {
+			u.BeatmapID, u.RulesetID = nil, nil
+			r.broadcast("UserStyleChanged", u.UserID, nil, nil)
+		}
+	}
 }
 
 func (r *Room) unreadyAll(resetAvailability bool) {
@@ -636,6 +678,16 @@ func (r *Room) startMatch() error {
 		r.changeAndBroadcastUserState(u, protocol.UserWaitingForLoad)
 	}
 
+	if r.isTeamVersus() {
+		if r.roundTeams == nil {
+			r.roundTeams = make(map[int64]map[int32]int)
+		}
+		teams := make(map[int32]int)
+		for _, u := range ready {
+			teams[u.UserID] = teamOf(u)
+		}
+		r.roundTeams[r.settings.PlaylistItemID] = teams
+	}
 	r.changeRoomState(protocol.RoomWaitingForLoad)
 	r.broadcast("LoadRequested")
 
@@ -1048,6 +1100,9 @@ func (r *Room) requeue(p protocol.PlaylistItem) {
 
 func (r *Room) handlePlaylistItemChanged(p *protocol.PlaylistItem, beatmapChanged bool) {
 	if p.ID == r.settings.PlaylistItemID {
+		if beatmapChanged || !r.currentItem().Freestyle {
+			r.resetStyles()
+		}
 		r.unreadyAll(beatmapChanged)
 	}
 	r.broadcast("PlaylistItemChanged", *p)

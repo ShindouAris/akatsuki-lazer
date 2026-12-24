@@ -262,10 +262,31 @@ Run `alembic upgrade head` before using these endpoints. The Docker app runs mig
 - RX Perfect Timing uses the existing Relax board and PP rules. Results V2 can still show locally calculated
   PP when the client has a performance breakdown.
 
+### Multiplayer and maintenance
+
+Upgrade both the API and the multiplayer hub together. The API migration adds playlist item fields
+for freestyle and a snapshot of the teams at load time. Freestyle permits another difficulty in
+the same set and compatible ruleset conversions. The item scores endpoint includes each player's
+`team_id` and `team_scores` (team IDs 0 and 1, one best score per participant) for new team rounds.
+Old rounds without a roster retain individual scores only.
+
+A replacement connection starts outside the room and can join again. The host transfers on disconnect.
+A disconnect clears the queue. Leaving an ongoing ranked game can forfeit it, including on a network drop.
+
+To preview PP changes for osu! Relax:
+
+```sh
+docker compose exec app python -m app.recalculate_pp --mode osu --board relax
+```
+
+Omit both filters for all boards. Add `--apply` during maintenance with score submissions paused and
+workers drained. Back up PostgreSQL first. Each board commits separately, then rebuilds its Redis
+index. Rerun after a Redis failure. The job reads local and object-store .osu files, skips unavailable
+maps, and leaves failed or ineligible scores alone. Preview may populate the local file cache.
+
 ### Missing or incomplete
 
 - Forums, comments, beatmap discussions, news, wiki, score pins, spotlights, site teams.
-- Scoring per team in team versus results; free-style rooms.
 - Season statistics, Daily Challenge statistics and pinned profile badges.
 - The unmodified-client patch and an nginx + certbot deployment (see above) are untested.
 - Real-client testing is manual: expect rough edges when two clients play ranked play.

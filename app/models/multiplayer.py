@@ -137,6 +137,8 @@ class MultiplayerPlaylistItem(Base):
 
     # Mods
     required_mods: Mapped[str] = mapped_column(Text, default="[]")  # JSON
+    freestyle: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    teams: Mapped[str] = mapped_column(Text, default="{}", server_default="{}")
     allowed_mods: Mapped[str] = mapped_column(Text, default="[]")  # JSON
 
     # Order and status
