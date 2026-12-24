@@ -21,8 +21,7 @@ import sys
 # the first query. The web app gets that from its routers; this entry point has to do it itself.
 import app.models.multiplayer  # noqa: F401
 import app.models.score  # noqa: F401
-from app.core.database import async_session_maker
-from app.core.database import close_db
+from app.core.database import async_session_maker, close_db
 from app.seeders.base import Seeder
 from app.seeders.beatmap_seeder import BeatmapSeeder
 from app.seeders.matchmaking_discover_seeder import MatchmakingDiscoverSeeder

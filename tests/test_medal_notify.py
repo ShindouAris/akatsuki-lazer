@@ -3,8 +3,7 @@ import json
 import pytest
 
 from app.services.chat import connections
-from app.services.medals import CATALOGUE
-from app.services.medals import notify_medals
+from app.services.medals import CATALOGUE, notify_medals
 
 
 class FakeSocket:

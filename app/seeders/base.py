@@ -4,8 +4,7 @@ from __future__ import annotations
 
 import logging
 import random
-from abc import ABC
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from typing import TypeVar
 

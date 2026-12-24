@@ -1,29 +1,21 @@
 """Tests for the internal persistence API used by the Go multiplayer service."""
 
 import json
-from pathlib import Path
 from collections.abc import Iterator
+from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.internal.multiplayer import CreateRoomIn
-from app.api.internal.multiplayer import ItemIn
-from app.api.internal.multiplayer import RoomStateIn
+from app.api.internal.multiplayer import CreateRoomIn, ItemIn, RoomStateIn
 from app.core.config import get_settings
-from app.core.security import create_token_pair
-from app.core.security import get_password_hash
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
-from app.models.multiplayer import MultiplayerPlaylistItem
-from app.models.multiplayer import MultiplayerRoom
-from app.models.multiplayer import MultiplayerScore
+from app.core.security import create_token_pair, get_password_hash
+from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
+from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerRoom, MultiplayerScore
 from app.models.score import Score
-from app.models.user import GameMode
-from app.models.user import User
+from app.models.user import GameMode, User
 
 KEY = "test-internal-key"
 HEADERS = {"X-Internal-Key": KEY}

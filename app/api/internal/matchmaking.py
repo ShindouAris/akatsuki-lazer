@@ -8,44 +8,37 @@ is idempotent.
 from __future__ import annotations
 
 import logging
-from typing import Annotated
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
-from fastapi import Depends
-from fastapi import Query
-from fastapi import status
-from pydantic import BaseModel
-from pydantic import Field
-from pydantic import model_validator
-from sqlalchemy import func
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, Query, status
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import DbSession
 from app.api.internal.multiplayer import require_internal_key
 from app.core.error import OsuError
-from app.models.beatmap import RANKED_STATUSES
-from app.models.beatmap import BeatmapStatus
-from app.models.beatmap import Beatmap
-from app.models.legacy import MatchmakingPool
-from app.models.legacy import MatchmakingPoolBeatmap
-from app.models.legacy import MatchmakingUserEloHistory
-from app.models.legacy import MatchmakingUserStats
+from app.models.beatmap import RANKED_STATUSES, Beatmap, BeatmapStatus
+from app.models.legacy import (
+    MatchmakingPool,
+    MatchmakingPoolBeatmap,
+    MatchmakingUserEloHistory,
+    MatchmakingUserStats,
+)
 from app.models.multiplayer import MultiplayerScore
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserStatistics
+from app.models.user import GameMode, User, UserStatistics
+from app.services.rating import (
+    Elo,
+    card_rating,
+    contests_in,
+    initial_in,
+    initial_rating_from_pp,
+    parse_elo_data,
+    rate_match,
+    serialize_elo_data,
+)
 from app.services.variant import Variant
-from app.services.rating import Elo
-from app.services.rating import card_rating
-from app.services.rating import contests_in
-from app.services.rating import initial_in
-from app.services.rating import initial_rating_from_pp
-from app.services.rating import parse_elo_data
-from app.services.rating import rate_match
-from app.services.rating import serialize_elo_data
 
 logger = logging.getLogger(__name__)
 

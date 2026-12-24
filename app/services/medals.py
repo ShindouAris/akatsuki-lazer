@@ -20,22 +20,18 @@ table on first use. Ids from 1000 up are not osu-web ids (they were made up for 
 
 import json
 import logging
-from datetime import UTC
-from datetime import datetime
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapStatus
-from app.models.medal import Medal
-from app.models.medal import UserMedal
+from app.models.beatmap import Beatmap, BeatmapStatus
+from app.models.medal import Medal, UserMedal
 from app.models.score import Score
-from app.models.user import User
-from app.models.user import UserStatistics
+from app.models.user import User, UserStatistics
 
 logger = logging.getLogger(__name__)
 

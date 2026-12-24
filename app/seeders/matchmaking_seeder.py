@@ -31,16 +31,11 @@ from pathlib import Path
 from typing import Any
 
 import httpx
-from sqlalchemy import or_
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import RANKED_STATUSES
-from app.models.beatmap import BeatmapStatus
-from app.models.legacy import MatchmakingPool
-from app.models.legacy import MatchmakingPoolBeatmap
+from app.models.beatmap import RANKED_STATUSES, Beatmap, BeatmapSet, BeatmapStatus
+from app.models.legacy import MatchmakingPool, MatchmakingPoolBeatmap
 from app.models.user import GameMode
 from app.seeders.base import Seeder
 from app.services.beatmaps import BeatmapService

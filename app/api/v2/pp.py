@@ -2,18 +2,14 @@
 
 from typing import Any
 
-from fastapi import APIRouter
-from fastapi import Query
-from fastapi import status
-from pydantic import BaseModel
-from pydantic import Field
+from fastapi import APIRouter, Query, status
+from pydantic import BaseModel, Field
 
 from app.api.deps import DbSession
 from app.core.error import OsuError
 from app.models.user import GameMode
 from app.services.beatmaps import BeatmapService
-from app.services.pp import PPCalculationParams
-from app.services.pp import PPService
+from app.services.pp import PPCalculationParams, PPService
 
 router = APIRouter()
 

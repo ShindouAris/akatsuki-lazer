@@ -4,42 +4,37 @@ import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 
-from app.core.error import OsuError
-from .logger import LOGGING_CONFIG, setup_logger
-
-from fastapi import FastAPI
-from fastapi import Request
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.hubs.metadata import get_online_count
 from app.api.hubs.metadata import admin_router as metadata_admin_router
+from app.api.hubs.metadata import get_online_count
 from app.api.hubs.metadata import router as metadata_router
-from app.api.internal.metadata import router as internal_metadata_router
 from app.api.hubs.multiplayer import router as multiplayer_router
+from app.api.hubs.spectator import resume_score_processed_dispatcher, send_user_score_processed
+from app.api.hubs.spectator import router as spectator_router
 from app.api.internal.matchmaking import router as internal_matchmaking_router
+from app.api.internal.metadata import router as internal_metadata_router
 from app.api.internal.multiplayer import router as internal_multiplayer_router
 from app.api.internal.spectator import notify_score_processed
 from app.api.internal.spectator import router as internal_spectator_router
-from app.api.hubs.spectator import resume_score_processed_dispatcher
-from app.api.hubs.spectator import router as spectator_router
-from app.api.hubs.spectator import send_user_score_processed
 from app.api.v2 import router as api_v2_router
 from app.api.v2.oauth import router as oauth_router
 from app.api.v2.profile_assets import assets_router
 from app.api.v2.users import root_registration_router
 from app.core.config import get_settings
-from app.core.database import async_session_maker
-from app.core.database import close_db
+from app.core.database import async_session_maker, close_db
+from app.core.error import OsuError
+
 # from app.core.database import init_db
-from app.services.active_board import ActiveBoard
-from app.services.active_board import set_active_board
-from app.services.hub_state import close_hub_state_service
-from app.services.hub_state import get_hub_state_service
-from app.services.leaderboard import Leaderboard
-from app.services.leaderboard import set_leaderboard
+from app.services.active_board import ActiveBoard, set_active_board
+from app.services.hub_state import close_hub_state_service, get_hub_state_service
+from app.services.leaderboard import Leaderboard, set_leaderboard
 from app.services.rank_history import RankHistorySnapshotter
 from app.services.score_worker import get_score_worker
+
+from .logger import LOGGING_CONFIG, setup_logger
 
 settings = get_settings()
 logger = logging.getLogger(__name__)

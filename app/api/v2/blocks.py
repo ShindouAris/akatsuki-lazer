@@ -1,17 +1,12 @@
 """Blocks endpoints."""
 
-from fastapi import APIRouter
-from fastapi import status
-from sqlalchemy import and_
-from sqlalchemy import select
+from fastapi import APIRouter, status
+from sqlalchemy import and_, select
 
-from app.api.deps import CurrentUser
-from app.api.deps import DbSession
-from app.api.v2.schemas import UserCompact
-from app.api.v2.schemas import UserRelationResponse
+from app.api.deps import CurrentUser, DbSession
+from app.api.v2.schemas import UserCompact, UserRelationResponse
 from app.core.error import OsuError
-from app.models.user import User
-from app.models.user import UserRelation
+from app.models.user import User, UserRelation
 
 router = APIRouter()
 

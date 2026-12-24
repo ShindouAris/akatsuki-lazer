@@ -1,23 +1,17 @@
 """OAuth2 authentication endpoints."""
 
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Union
 
-from fastapi import APIRouter
-from fastapi import Form
+from fastapi import APIRouter, Form, status
 from fastapi.responses import JSONResponse
-from fastapi import status
 from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.deps import DbSession
 from app.api.v2.schemas import UserResponse
 from app.core.error import OsuError
-from app.core.security import create_token_pair
-from app.core.security import decode_token
-from app.core.security import verify_password
+from app.core.security import create_token_pair, decode_token, verify_password
 from app.models.user import User
 
 router = APIRouter()

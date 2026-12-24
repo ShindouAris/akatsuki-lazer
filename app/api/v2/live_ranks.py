@@ -15,11 +15,8 @@ from collections.abc import Sequence
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.v2.schemas import RankHistoryResponse
-from app.api.v2.schemas import UserAchievementResponse
-from app.api.v2.schemas import UserResponse
-from app.models.user import GameMode
-from app.models.user import User
+from app.api.v2.schemas import RankHistoryResponse, UserAchievementResponse, UserResponse
+from app.models.user import GameMode, User
 from app.services.leaderboard import get_leaderboard
 from app.services.medals import get_user_medals
 from app.services.rank_history import get_rank_histories
@@ -39,6 +36,8 @@ ProfileItem = tuple[UserResponse, User, GameMode]
 
 def _has_rank(response: UserResponse, user: User) -> bool:
     """Restricted players and bots are not ranked; unranked players have nothing to refresh."""
+    if not response.statistics:
+        return False
     return not (user.is_restricted or user.is_bot or not response.statistics.is_ranked)
 
 
@@ -50,12 +49,16 @@ async def _current_ranks(
 ) -> tuple[int | None, int | None]:
     stats = response.statistics
     leaderboard = get_leaderboard()
-    if leaderboard is not None and stats.pp is not None:
+    if leaderboard is not None and stats is not None:
         try:
             return await leaderboard.ranks(mode, stats.pp, user.country_acronym, variant)
         except Exception as exc:
             logger.debug("Live ranks unavailable for user %s (%s); using stored ranks", user.id, exc)
-    return stats.global_rank, stats.country_rank
+
+    if stats is not None:
+        return stats.global_rank, stats.country_rank
+
+    return -1, -1
 
 
 async def with_live_ranks_many(
@@ -78,19 +81,24 @@ async def with_live_ranks_many(
         try:
             histories = await get_rank_histories(
                 db,
-                {(user.id, mode): global_rank for (_, (_, user, mode)), (global_rank, _) in zip(ranked, ranks)},
+                {
+                    (user.id, mode):
+                    global_rank for (_, (_, user, mode)), (global_rank, _)
+                    in zip(ranked, ranks, strict=False)
+                },
             )
         except Exception:
             logger.warning("Could not load rank histories", exc_info=True)
 
     results = [response for response, _, _ in items]
-    for (index, (response, user, mode)), (global_rank, country_rank) in zip(ranked, ranks):
+    for (index, (response, user, mode)), (global_rank, country_rank) in zip(ranked, ranks, strict=False):
         update: dict[str, object] = {"global_rank": global_rank, "country_rank": country_rank}
         history = histories.get((user.id, mode))
         if history is not None:
             update["rank_history"] = RankHistoryResponse(mode=_MODE_NAMES.get(mode, "osu"), data=history)
-        stats = response.statistics.model_copy(update=update)
-        results[index] = response.model_copy(update={"statistics": stats})
+        if response.statistics is not None:
+            stats = response.statistics.model_copy(update=update)
+            results[index] = response.model_copy(update={"statistics": stats})
     return results
 
 

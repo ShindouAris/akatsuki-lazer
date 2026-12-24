@@ -18,25 +18,19 @@ import argparse
 import asyncio
 import contextlib
 import logging
-from collections.abc import Awaitable
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
-from sqlalchemy import func
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models.legacy import ScoreProcessHistory
 from app.models.score import Score
 from app.models.user import GameMode
 from app.services.leaderboard import Leaderboard
 from app.services.medals import notify_medals
-from app.services.score_stats import ProcessedScore
-from app.services.variant import Variant
-from app.services.variant import supports_variant
-from app.services.score_stats import process_score
-from app.services.score_stats import rebuild_user_statistics
+from app.services.score_stats import ProcessedScore, process_score, rebuild_user_statistics
+from app.services.variant import Variant, supports_variant
 
 logger = logging.getLogger(__name__)
 
@@ -246,8 +240,7 @@ def get_score_worker() -> ScoreStatisticsWorker:
 
 
 async def _rebuild(user_id: int | None, mode: int | None) -> None:
-    from app.core.database import async_session_maker
-    from app.core.database import close_db
+    from app.core.database import async_session_maker, close_db
 
     try:
         async with async_session_maker() as db:
@@ -284,8 +277,7 @@ async def _rebuild_leaderboard() -> None:
     import redis.asyncio as redis
 
     from app.core.config import get_settings
-    from app.core.database import async_session_maker
-    from app.core.database import close_db
+    from app.core.database import async_session_maker, close_db
 
     client = redis.from_url(get_settings().redis_url, decode_responses=True)
     try:

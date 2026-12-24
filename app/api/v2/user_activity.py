@@ -1,24 +1,18 @@
 """User activity and kudosu endpoints."""
 
-from fastapi import APIRouter
-from fastapi import Query
-from fastapi import status
 from datetime import datetime
 
-from sqlalchemy import desc
-from sqlalchemy import func
-from sqlalchemy import select
+from fastapi import APIRouter, Query, status
+from sqlalchemy import desc, func, select
 from sqlalchemy.orm import aliased
 
 from app.api.deps import DbSession
 from app.api.v2.schemas import KudosuHistoryResponse
 from app.core.error import OsuError
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
+from app.models.beatmap import Beatmap, BeatmapSet
 from app.models.medal import UserMedal
 from app.models.score import Score
-from app.models.user import KudosuHistory
-from app.models.user import User
+from app.models.user import KudosuHistory, User
 from app.services.medals import CATALOGUE
 
 router = APIRouter()

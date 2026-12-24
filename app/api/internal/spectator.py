@@ -7,8 +7,7 @@ The Go service owns the live stream; this process owns tokens and users. Authent
 import logging
 
 import httpx
-from fastapi import APIRouter
-from fastapi import Depends
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from sqlalchemy import select
 

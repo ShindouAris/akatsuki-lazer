@@ -5,34 +5,28 @@ These tests create their own database and do not depend on tests/conftest.py fix
 
 import json
 from collections.abc import AsyncGenerator
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import Base
 from app.models import multiplayer as _multiplayer_models  # noqa: F401  (registers FK targets)
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
+from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
 from app.models.legacy import ScoreProcessHistory
 from app.models.score import Score
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserStatistics
-from app.services.score_stats import ScoreRow
-from app.services.score_stats import calculate_total_performance
-from app.services.score_stats import clock_rate_from_mods
-from app.services.score_stats import level_from_total_score
-from app.services.score_stats import process_score
-from app.services.score_stats import rebuild_user_statistics
+from app.models.user import GameMode, User, UserStatistics
+from app.services.score_stats import (
+    ScoreRow,
+    calculate_total_performance,
+    clock_rate_from_mods,
+    level_from_total_score,
+    process_score,
+    rebuild_user_statistics,
+)
 from app.services.score_worker import ScoreStatisticsWorker
 
 BONUS_ONE_MAP = (417.0 - 1.0 / 3.0) * (1.0 - 0.995)

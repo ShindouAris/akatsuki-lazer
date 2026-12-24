@@ -2,15 +2,16 @@
 
 import pytest
 
-from app.api.v2.users import _user_to_response
-from app.api.v2.users import with_profile_extras
+from app.api.v2.users import _user_to_response, with_profile_extras
 from app.models.beatmap import BeatmapStatus
 from app.models.user import GameMode
 from app.services.variant import Variant
-from tests.test_score_stats import make_beatmap
-from tests.test_score_stats import make_score
-from tests.test_score_stats import make_user
-from tests.test_score_stats import session_maker  # noqa: F401
+from tests.test_score_stats import (
+    make_beatmap,
+    make_score,
+    make_user,
+    session_maker,  # noqa: F401
+)
 
 
 @pytest.mark.asyncio

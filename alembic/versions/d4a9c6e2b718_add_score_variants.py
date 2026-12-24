@@ -12,9 +12,9 @@ Create Date: 2026-11-23 10:00:00.000000
 import json
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'd4a9c6e2b718'

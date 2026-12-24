@@ -3,39 +3,38 @@ import logging
 from dataclasses import dataclass
 from datetime import timedelta
 
-from fastapi import APIRouter
-from fastapi import Request
-from fastapi import WebSocket
-from fastapi import WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import selectinload
 
-from app.api.hubs.base import SignalRConnection
-from app.api.hubs.base import create_negotiate_response
-from app.api.hubs.base import extract_access_token
-from app.api.hubs.base import generate_connection_id
-from app.api.hubs.base import handle_handshake
-from app.api.hubs.base import run_message_loop
-from app.api.hubs.base import send_completion
-from app.api.hubs.base import send_invocation
+from app.api.hubs.base import (
+    SignalRConnection,
+    create_negotiate_response,
+    extract_access_token,
+    generate_connection_id,
+    handle_handshake,
+    run_message_loop,
+    send_completion,
+    send_invocation,
+)
 from app.core.database import async_session_maker
 from app.core.security import decode_token
-from app.models.multiplayer import MultiplayerRoom as DbMultiplayerRoom
 from app.models.multiplayer import MultiplayerPlaylistItem as DbMultiplayerPlaylistItem
+from app.models.multiplayer import MultiplayerRoom as DbMultiplayerRoom
 from app.models.multiplayer import QueueMode as DbQueueMode
 from app.models.multiplayer import RoomStatus
 from app.models.multiplayer import RoomType as DbRoomType
-from app.protocol.enums import MatchType
-from app.protocol.enums import MultiplayerRoomState
-from app.protocol.enums import MultiplayerUserState
+from app.protocol.enums import MatchType, MultiplayerRoomState, MultiplayerUserState
 from app.protocol.enums import QueueMode as ProtocolQueueMode
-from app.protocol.models import APIMod
-from app.protocol.models import MultiplayerPlaylistItem
-from app.protocol.models import MultiplayerRoom
-from app.protocol.models import MultiplayerRoomSettings
-from app.protocol.models import MultiplayerRoomUser
+from app.protocol.models import (
+    APIMod,
+    MultiplayerPlaylistItem,
+    MultiplayerRoom,
+    MultiplayerRoomSettings,
+    MultiplayerRoomUser,
+)
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -483,14 +482,16 @@ async def multiplayer_websocket(websocket: WebSocket) -> None:
     Room management logic can be added as needed.
     """
     # Imported lazily: the handlers call back into this module's helpers, so a module-level import is circular.
-    from app.api.hubs.handler.multiplayer import handle_abort_match
-    from app.api.hubs.handler.multiplayer import handle_change_settings
-    from app.api.hubs.handler.multiplayer import handle_create_room
-    from app.api.hubs.handler.multiplayer import handle_get_room_state
-    from app.api.hubs.handler.multiplayer import handle_join_room
-    from app.api.hubs.handler.multiplayer import handle_leave_room
-    from app.api.hubs.handler.multiplayer import handle_ready_up
-    from app.api.hubs.handler.multiplayer import handle_start_match
+    from app.api.hubs.handler.multiplayer import (
+        handle_abort_match,
+        handle_change_settings,
+        handle_create_room,
+        handle_get_room_state,
+        handle_join_room,
+        handle_leave_room,
+        handle_ready_up,
+        handle_start_match,
+    )
 
     token = extract_access_token(websocket)
     token_data = decode_token(token) if token else None

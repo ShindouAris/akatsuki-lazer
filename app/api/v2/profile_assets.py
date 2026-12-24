@@ -8,15 +8,9 @@ removes the image. The images live in the object storage and are served, public,
 
 import time
 
-from fastapi import APIRouter
-from fastapi import File
-from fastapi import Form
-from fastapi import Response
-from fastapi import UploadFile
-from fastapi import status
+from fastapi import APIRouter, File, Form, Response, UploadFile, status
 
-from app.api.deps import CurrentUser
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession
 from app.core.config import get_settings
 from app.core.error import OsuError
 from app.models.user import User

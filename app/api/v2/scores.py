@@ -3,54 +3,37 @@
 import asyncio
 import json
 import logging
-from datetime import UTC
-from datetime import datetime
+from datetime import UTC, datetime
 
-from fastapi import APIRouter
-from fastapi import BackgroundTasks
-from fastapi import Query
-from fastapi import Request
-from fastapi import status
-from fastapi import Response
-from sqlalchemy import and_
-from sqlalchemy import func
-from sqlalchemy import select
-from sqlalchemy.orm import aliased
-from sqlalchemy.orm import selectinload
+from fastapi import APIRouter, BackgroundTasks, Query, Request, Response, status
+from sqlalchemy import and_, func, select
+from sqlalchemy.orm import aliased, selectinload
 
-from app.api.deps import ActiveUser
-from app.api.deps import DbSession
-from app.api.deps import OptionalUser
+from app.api.deps import ActiveUser, DbSession, OptionalUser
 from app.api.hubs.metadata import send_multiplayer_room_score_set
-from app.api.v2.schemas import BeatmapCompact
-from app.api.v2.schemas import ModResponse
-from app.api.v2.schemas import ScoreResponse
-from app.api.v2.schemas import ScoreSubmissionRequest
-from app.api.v2.schemas import UserCompact
+from app.api.v2.schemas import (
+    BeatmapCompact,
+    ModResponse,
+    ScoreResponse,
+    ScoreSubmissionRequest,
+    UserCompact,
+)
 from app.core.config import get_settings
 from app.core.error import OsuError
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapStatus
-from app.models.multiplayer import MultiplayerPlaylistItem
-from app.models.multiplayer import MultiplayerScore
-from app.models.score import Score
-from app.models.score import ScoreToken
-from app.models.user import GameMode
-from app.models.user import User
+from app.models.beatmap import Beatmap, BeatmapStatus
+from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerScore
+from app.models.score import Score, ScoreToken
+from app.models.user import GameMode, User
 from app.protocol.models import MultiplayerRoomScoreSetEvent
-from app.services.beatmaps import BeatmapService
 from app.services.progression import daily_challenge_accepts_scores
+from app.services.active_board import get_active_board
+from app.services.beatmaps import BeatmapService
 from app.services.hub_state import get_hub_state_service
-from app.services.pp import PPService
-from app.services.pp import apply_pp_cap
-from app.services.pp import pp_mods_bitwise
+from app.services.pp import PPService, apply_pp_cap, pp_mods_bitwise
 from app.services.replay import ReplayStorageService
 from app.services.score_stats import PERFORMANCE_STATUSES
 from app.services.score_worker import get_score_worker
-from app.services.active_board import get_active_board
-from app.services.variant import Variant
-from app.services.variant import board_for_request
-from app.services.variant import variant_for_mods
+from app.services.variant import Variant, board_for_request, variant_for_mods
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -190,9 +173,7 @@ def _score_to_response(
     beatmap_compact = None
     beatmapset_compact = None
     if include_beatmap and score.beatmap:
-        from app.api.v2.beatmaps import _beatmap_to_compact
-
-        from app.api.v2.beatmaps import _beatmapset_to_compact
+        from app.api.v2.beatmaps import _beatmap_to_compact, _beatmapset_to_compact
 
         beatmap_compact = _beatmap_to_compact(score.beatmap)
         beatmapset = score.beatmap.__dict__.get("beatmapset")  # only when the query loaded it

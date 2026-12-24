@@ -2,30 +2,25 @@
 
 import json
 
-from fastapi import APIRouter
-from fastapi import Query
-from fastapi import status
-from sqlalchemy import and_
-from sqlalchemy import func
-from sqlalchemy import select
+from fastapi import APIRouter, Query, status
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import CurrentUser
-from app.api.deps import DbSession
-from app.api.v2.schemas import BeatmapCompact, Statistic
-from app.api.v2.schemas import ModResponse
-from app.api.v2.schemas import RankingUserEntryResponse
-from app.api.v2.schemas import RankingsResponse
-from app.api.v2.schemas import ScoreResponse
-from app.api.v2.schemas import UserCompact
-from app.api.v2.schemas import UserScoreAggregateResponse
+from app.api.deps import CurrentUser, DbSession
+from app.api.v2.schemas import (
+    BeatmapCompact,
+    ModResponse,
+    RankingsResponse,
+    RankingUserEntryResponse,
+    ScoreResponse,
+    Statistic,
+    UserCompact,
+    UserScoreAggregateResponse,
+)
 from app.core.error import OsuError
 from app.models.score import Score
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserStatistics
-from app.services.variant import parse_variant
-from app.services.variant import supports_variant
+from app.models.user import GameMode, User, UserStatistics
+from app.services.variant import parse_variant, supports_variant
 
 router = APIRouter()
 

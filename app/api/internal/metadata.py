@@ -4,12 +4,13 @@ The Go service owns presence and the live connections; this process owns the dat
 shared ``INTERNAL_API_KEY`` (header ``X-Internal-Key``).
 """
 
-from fastapi import APIRouter
-from fastapi import Depends
+from fastapi import APIRouter, Depends
 
-from app.api.hubs.metadata import _build_playlist_stats_for_room
-from app.api.hubs.metadata import _get_active_daily_challenge_info
-from app.api.hubs.metadata import _get_friend_ids_for_user
+from app.api.hubs.metadata import (
+    _build_playlist_stats_for_room,
+    _get_active_daily_challenge_info,
+    _get_friend_ids_for_user,
+)
 from app.api.internal.multiplayer import require_internal_key
 
 router = APIRouter(prefix="/internal/metadata", dependencies=[Depends(require_internal_key)])

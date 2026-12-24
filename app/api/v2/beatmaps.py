@@ -4,40 +4,28 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter
-from fastapi import BackgroundTasks
-from fastapi import Form
-from fastapi import HTTPException
-from fastapi import Query
-from fastapi import status
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
-from sqlalchemy import delete
-from sqlalchemy import func
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
-from sqlalchemy import or_
-from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import ActiveUser
-from app.api.deps import DbSession
-from app.api.deps import OptionalUser
-from app.api.v2.schemas import BeatmapCompact
-from app.api.v2.schemas import GetBeatmapsResponse
-from app.api.v2.schemas import BeatmapResponse
-from app.api.v2.schemas import BeatmapsetCompact
-from app.api.v2.schemas import BeatmapsetResponse
-from app.api.v2.schemas import ScoreTokenResponse
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
+from app.api.deps import ActiveUser, DbSession, OptionalUser
+from app.api.v2.schemas import (
+    BeatmapCompact,
+    BeatmapResponse,
+    BeatmapsetCompact,
+    BeatmapsetResponse,
+    GetBeatmapsResponse,
+    ScoreTokenResponse,
+)
+from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
 from app.models.multiplayer import MultiplayerPlaylistItem
 from app.models.score import ScoreToken
-from app.models.user import GameMode
-from app.models.user import UserBeatmapFavorite
-from app.models.user import UserBeatmapRating
-from app.services.beatmaps import BeatmapService
+from app.models.user import GameMode, UserBeatmapFavorite, UserBeatmapRating
 from app.services.progression import daily_challenge_accepts_scores
+from app.services.beatmaps import BeatmapService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -580,7 +568,7 @@ async def create_score_token(
     beatmap_id: int,
     beatmap_hash: str = Form(...),
     ruleset_id: int = Form(0),
-    version_hash: str = Form(None),  # Client sends this but we don't use it currently
+    version_hash: str | None = Form(None),  # Client sends this but we don't use it currently
     playlist_item_id: int | None = Form(default=None, alias="playlistItemId"),
     background_tasks: BackgroundTasks = None,  # type: ignore[assignment]  # injected; None when called directly
 ) -> ScoreTokenResponse:

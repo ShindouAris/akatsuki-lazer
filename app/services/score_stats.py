@@ -19,19 +19,14 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapStatus
+from app.models.beatmap import Beatmap, BeatmapStatus
 from app.models.legacy import ScoreProcessHistory
 from app.models.score import Score
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserStatistics
-from app.services.leaderboard import Leaderboard
-from app.services.leaderboard import LeaderboardEntry
+from app.models.user import GameMode, User, UserStatistics
+from app.services.leaderboard import Leaderboard, LeaderboardEntry
 from app.services.medals import award_medals
 from app.services.rank_history import record_rank
 from app.services.variant import Variant

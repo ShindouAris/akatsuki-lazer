@@ -84,9 +84,7 @@ async def test_items_can_be_added_to_a_ranked_play_room(
         )
     ).json()
 
-    from app.models.beatmap import Beatmap
-    from app.models.beatmap import BeatmapSet
-    from app.models.beatmap import BeatmapStatus
+    from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
     from app.models.user import GameMode
 
     beatmapset = BeatmapSet(

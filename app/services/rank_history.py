@@ -13,25 +13,13 @@ oldest first, the 89 previous days followed by the current rank. ``0`` means "no
 import asyncio
 import contextlib
 import logging
-from collections.abc import Mapping
-from collections.abc import Sequence
-from datetime import UTC
-from datetime import date
-from datetime import datetime
-from datetime import time
-from datetime import timedelta
+from collections.abc import Mapping, Sequence
+from datetime import UTC, date, datetime, time, timedelta
 
-from sqlalchemy import delete
-from sqlalchemy import func
-from sqlalchemy import insert
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy import delete, func, insert, select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserRankHistory
-from app.models.user import UserStatistics
+from app.models.user import GameMode, User, UserRankHistory, UserStatistics
 
 logger = logging.getLogger(__name__)
 

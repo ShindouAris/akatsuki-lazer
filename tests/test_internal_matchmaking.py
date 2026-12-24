@@ -10,40 +10,38 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.internal.matchmaking import MatchResultIn
-from app.api.internal.matchmaking import MatchResultOut
-from app.api.internal.matchmaking import PlayerResultIn
-from app.api.internal.matchmaking import PoolBeatmapOut
-from app.api.internal.matchmaking import PoolOut
-from app.api.internal.matchmaking import RatingsOut
-from app.api.internal.matchmaking import ScoresOut
-from app.api.internal.matchmaking import TopRatingOut
-from app.api.internal.matchmaking import UserOut
-from app.api.internal.matchmaking import UserRatingOut
-from app.api.internal.multiplayer import CreateRoomIn
-from app.api.internal.multiplayer import InviteCheckOut
-from app.api.internal.multiplayer import RoomStateIn
+from app.api.internal.matchmaking import (
+    MatchResultIn,
+    MatchResultOut,
+    PlayerResultIn,
+    PoolBeatmapOut,
+    PoolOut,
+    RatingsOut,
+    ScoresOut,
+    TopRatingOut,
+    UserOut,
+    UserRatingOut,
+)
+from app.api.internal.multiplayer import CreateRoomIn, InviteCheckOut, RoomStateIn
 from app.core.config import get_settings
 from app.core.security import get_password_hash
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
-from app.models.legacy import MatchmakingPool
-from app.models.legacy import MatchmakingPoolBeatmap
-from app.models.legacy import MatchmakingUserEloHistory
-from app.models.legacy import MatchmakingUserStats
-from app.models.multiplayer import MultiplayerRoom
-from app.models.multiplayer import MultiplayerScore
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserRelation
-from app.models.user import UserStatistics
-from app.services.rating import Elo
-from app.services.rating import card_rating
-from app.services.rating import initial_rating_from_pp
-from app.services.rating import parse_elo_data
-from app.services.rating import rate_match
-from app.services.rating import serialize_elo_data
+from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
+from app.models.legacy import (
+    MatchmakingPool,
+    MatchmakingPoolBeatmap,
+    MatchmakingUserEloHistory,
+    MatchmakingUserStats,
+)
+from app.models.multiplayer import MultiplayerRoom, MultiplayerScore
+from app.models.user import GameMode, User, UserRelation, UserStatistics
+from app.services.rating import (
+    Elo,
+    card_rating,
+    initial_rating_from_pp,
+    parse_elo_data,
+    rate_match,
+    serialize_elo_data,
+)
 
 KEY = "test-internal-key"
 HEADERS = {"X-Internal-Key": KEY}

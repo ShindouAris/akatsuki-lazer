@@ -14,13 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.config import get_settings
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
+from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
 from app.models.user import User
-from app.services.storage import get_storage
-from app.services.storage import osu_key
-from app.services.storage import osz_key
+from app.services.storage import get_storage, osu_key, osz_key
 
 logger = logging.getLogger(__name__)
 

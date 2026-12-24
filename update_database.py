@@ -1,7 +1,6 @@
 import subprocess
 import sys
 
-
 ALEMBIC_COMMAND = [sys.executable, "-m", "alembic"]
 
 def create_and_upgrade():

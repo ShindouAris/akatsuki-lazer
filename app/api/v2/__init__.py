@@ -2,23 +2,25 @@
 
 from fastapi import APIRouter
 
-from app.api.v2 import beatmaps
-from app.api.v2 import blocks
-from app.api.v2 import chat
-from app.api.v2 import friends
-from app.api.v2 import me
-from app.api.v2 import notifications
-from app.api.v2 import oauth
-from app.api.v2 import pp
-from app.api.v2 import profile_assets
-from app.api.v2 import rankings
-from app.api.v2 import rooms
-from app.api.v2 import scores
-from app.api.v2 import tags
-from app.api.v2 import user_activity
-from app.api.v2 import user_beatmaps
-from app.api.v2 import user_scores
-from app.api.v2 import users
+from app.api.v2 import (
+    beatmaps,
+    blocks,
+    chat,
+    friends,
+    me,
+    notifications,
+    oauth,
+    pp,
+    profile_assets,
+    rankings,
+    rooms,
+    scores,
+    tags,
+    user_activity,
+    user_beatmaps,
+    user_scores,
+    users,
+)
 
 router = APIRouter(prefix="/api/v2")
 

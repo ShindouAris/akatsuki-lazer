@@ -18,8 +18,10 @@ os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{DB}"
 os.environ.setdefault("INTERNAL_API_KEY", "e2e-key")
 
 import uvicorn  # noqa: E402
-from fastapi import FastAPI  # noqa: E402
-from fastapi import Request  # noqa: E402
+from fastapi import (
+    FastAPI,  # noqa: E402
+    Request,  # noqa: E402
+)
 from fastapi.responses import JSONResponse  # noqa: E402
 
 import app.models.beatmap  # noqa: E402,F401
@@ -28,16 +30,22 @@ import app.models.multiplayer  # noqa: E402,F401
 import app.models.score  # noqa: E402,F401
 import app.models.user  # noqa: E402,F401
 from app.api.internal.multiplayer import router  # noqa: E402
-from app.core.database import Base  # noqa: E402
-from app.core.database import async_session_maker  # noqa: E402
-from app.core.database import engine  # noqa: E402
+from app.core.database import (
+    Base,  # noqa: E402
+    async_session_maker,  # noqa: E402
+    engine,  # noqa: E402
+)
 from app.core.error import OsuError  # noqa: E402
-from app.models.beatmap import Beatmap  # noqa: E402
-from app.models.beatmap import BeatmapSet  # noqa: E402
-from app.models.beatmap import BeatmapStatus  # noqa: E402
+from app.models.beatmap import (
+    Beatmap,  # noqa: E402
+    BeatmapSet,  # noqa: E402
+    BeatmapStatus,  # noqa: E402
+)
 from app.models.multiplayer import MultiplayerRoom  # noqa: E402
-from app.models.user import GameMode  # noqa: E402
-from app.models.user import User  # noqa: E402
+from app.models.user import (
+    GameMode,  # noqa: E402
+    User,  # noqa: E402
+)
 
 
 async def seed() -> None:

@@ -8,34 +8,29 @@ This hub handles:
 
 import asyncio
 import logging
-from dataclasses import dataclass
-from dataclasses import field
-from dataclasses import replace
 import time
+from dataclasses import dataclass, field, replace
 
-from fastapi import APIRouter
-from fastapi import Request
-from fastapi import WebSocket
-from fastapi import WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
 
-from app.api.hubs.base import SignalRConnection
-from app.api.hubs.base import create_negotiate_response
-from app.api.hubs.base import extract_access_token
-from app.api.hubs.base import generate_connection_id
-from app.api.hubs.base import handle_handshake
-from app.api.hubs.base import run_message_loop
-from app.api.hubs.base import send_invocation
-from app.api.hubs.base import send_void_completion
+from app.api.hubs.base import (
+    SignalRConnection,
+    create_negotiate_response,
+    extract_access_token,
+    generate_connection_id,
+    handle_handshake,
+    run_message_loop,
+    send_invocation,
+    send_void_completion,
+)
 from app.core.database import async_session_maker
 from app.core.security import decode_token
 from app.models.score import ScoreToken
 from app.models.user import User
 from app.protocol.enums import SpectatedUserState
-from app.protocol.models import FrameDataBundle
-from app.protocol.models import SpectatorState
-from app.protocol.models import SpectatorUser
+from app.protocol.models import FrameDataBundle, SpectatorState, SpectatorUser
 from app.services.hub_state import get_hub_state_service
 
 logger = logging.getLogger(__name__)

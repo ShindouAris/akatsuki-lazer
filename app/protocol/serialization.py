@@ -6,9 +6,7 @@ MessagePack format compatible with the osu! client.
 
 from __future__ import annotations
 
-from typing import Any
-from typing import Protocol
-from typing import TypeVar
+from typing import Any, Protocol, TypeVar
 
 import msgpack
 

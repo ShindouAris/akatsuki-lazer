@@ -8,20 +8,15 @@ are no other channels (no public channels, no private messages).
 import asyncio
 import json
 import logging
-from datetime import UTC
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import WebSocket
-from sqlalchemy import delete
-from sqlalchemy import func
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.chat import ChatChannelMember
-from app.models.chat import ChatMessage
-from app.models.multiplayer import MultiplayerRoom
-from app.models.multiplayer import RoomStatus
+from app.models.chat import ChatChannelMember, ChatMessage
+from app.models.multiplayer import MultiplayerRoom, RoomStatus
 from app.models.user import User
 
 logger = logging.getLogger(__name__)

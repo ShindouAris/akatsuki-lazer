@@ -12,12 +12,12 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v2 import notifications
-from app.api.v2.chat import router as chat_router  # noqa: F401  (imported to make sure the router loads)
+from app.api.v2.chat import (
+    router as chat_router,  # noqa: F401  (imported to make sure the router loads)
+)
 from app.core.config import get_settings
-from app.core.security import create_token_pair
-from app.core.security import get_password_hash
-from app.models.chat import ChatChannelMember
-from app.models.chat import ChatMessage
+from app.core.security import create_token_pair, get_password_hash
+from app.models.chat import ChatChannelMember, ChatMessage
 from app.models.user import User
 from app.services import chat as chat_service
 

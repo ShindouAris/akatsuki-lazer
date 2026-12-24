@@ -24,11 +24,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserStatistics
-from app.services.variant import Variant
-from app.services.variant import supports_variant
+from app.models.user import GameMode, User, UserStatistics
+from app.services.variant import Variant, supports_variant
 
 logger = logging.getLogger(__name__)
 

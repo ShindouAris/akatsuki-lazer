@@ -1,7 +1,6 @@
 ﻿"""Tests for the .osz download mirrors fallback of BeatmapService."""
 
-from collections.abc import AsyncIterator
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 
 import httpx
 import pytest

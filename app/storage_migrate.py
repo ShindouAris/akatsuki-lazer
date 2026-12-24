@@ -15,9 +15,7 @@ import logging
 from pathlib import Path
 
 from app.core.config import get_settings
-from app.services.storage import LocalBackend
-from app.services.storage import ObjectStorage
-from app.services.storage import get_storage
+from app.services.storage import LocalBackend, ObjectStorage, get_storage
 
 logger = logging.getLogger("storage_migrate")
 

@@ -18,15 +18,16 @@ from dataclasses import dataclass
 from typing import Any
 
 import msgpack
-
 from fastapi import WebSocket
 from fastapi.websockets import WebSocketState
 
-from app.protocol.serialization import pack_invocation
-from app.protocol.serialization import pack_ping
-from app.protocol.serialization import pack_void_completion
-from app.protocol.serialization import serialize_argument
-from app.protocol.serialization import unpack_messages
+from app.protocol.serialization import (
+    pack_invocation,
+    pack_ping,
+    pack_void_completion,
+    serialize_argument,
+    unpack_messages,
+)
 
 logger = logging.getLogger(__name__)
 

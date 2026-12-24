@@ -1,51 +1,34 @@
 """User endpoints."""
 
-from fastapi import APIRouter
-from fastapi import Form
-from fastapi import Query
-from fastapi import status
-from fastapi.responses import JSONResponse
 import logging
-from datetime import UTC
-from datetime import date
-from datetime import datetime
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from sqlalchemy import func
-from sqlalchemy import or_
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Form, Query, status
+from fastapi.responses import JSONResponse
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from sqlalchemy import and_
-
-from app.api.deps import CurrentUser
-from app.api.deps import DbSession
-from app.api.v2.live_ranks import with_live_ranks
-from app.api.v2.live_ranks import with_live_ranks_many
-from app.api.v2.live_ranks import with_medals
-from app.api.v2.schemas import RankHistoryResponse, UserLookupResponse
-from app.api.v2.schemas import HistoryCount
-from app.api.v2.schemas import RankHighest
-from app.api.v2.schemas import UserCompact
-from app.api.v2.schemas import UserResponse
-from app.api.v2.schemas import UserStatisticsResponse
+from app.api.deps import CurrentUser, DbSession
+from app.api.v2.live_ranks import with_live_ranks, with_live_ranks_many, with_medals
+from app.api.v2.schemas import (
+    HistoryCount,
+    RankHighest,
+    RankHistoryResponse,
+    UserCompact,
+    UserLookupResponse,
+    UserResponse,
+    UserStatisticsResponse,
+)
 from app.core.error import OsuError
-from app.models.user import GameMode
-from app.models.user import User
 from app.models.score import Score
 from app.models.legacy import MatchmakingUserEloHistory
-from app.models.user import UserRankHistory
-from app.models.user import UserRelation
-from app.services.user_service import create_user
-from app.services.user_service import get_user_by_email
-from app.services.user_service import get_user_by_username
+from app.models.user import GameMode, User, UserRankHistory, UserRelation
 from app.services.active_board import get_active_board
 from app.services.matchmaking_profile import matchmaking_stats
 from app.services.progression import profile_progression
-from app.services.variant import Variant
-from app.services.variant import parse_variant
-from app.services.variant import supports_variant
+from app.services.user_service import create_user, get_user_by_email, get_user_by_username
+from app.services.variant import Variant, parse_variant, supports_variant
 
 router = APIRouter()
 root_registration_router = APIRouter()

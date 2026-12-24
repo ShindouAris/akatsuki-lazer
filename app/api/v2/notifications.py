@@ -4,10 +4,7 @@ import asyncio
 import json
 import logging
 
-from fastapi import APIRouter
-from fastapi import Request
-from fastapi import WebSocket
-from fastapi import WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.websockets import WebSocketState
 
 from app.api.deps import CurrentUser

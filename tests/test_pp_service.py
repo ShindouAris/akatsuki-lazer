@@ -2,10 +2,12 @@
 
 from types import SimpleNamespace
 
-from app.services.pp import _build_result
-from app.services.pp import _extract_clock_rate_from_mods
-from app.services.pp import _normalize_clock_rate
-from app.services.pp import _normalize_accuracy
+from app.services.pp import (
+    _build_result,
+    _extract_clock_rate_from_mods,
+    _normalize_accuracy,
+    _normalize_clock_rate,
+)
 
 
 def test_normalize_accuracy_fraction_to_percent() -> None:

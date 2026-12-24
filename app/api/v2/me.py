@@ -1,28 +1,17 @@
 """Current user (/me) endpoints."""
 
-from fastapi import APIRouter
-from fastapi import HTTPException
-from fastapi import Response
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import BaseModel
-from fastapi import Query
 from sqlalchemy import select
 
-from app.api.deps import CurrentUser
-from app.api.deps import DbSession
-from app.api.v2.live_ranks import with_live_ranks
-from app.api.v2.live_ranks import with_medals
-from app.api.v2.schemas import RankHistoryResponse
-from app.api.v2.schemas import UserResponse
-from app.api.v2.schemas import UserStatisticsResponse
-from app.models.user import GameMode
-from app.models.user import UserBadge
-from app.models.user import UserBeatmapFavorite
+from app.api.deps import CurrentUser, DbSession
+from app.api.v2.live_ranks import with_live_ranks, with_medals
+from app.api.v2.schemas import RankHistoryResponse, UserResponse, UserStatisticsResponse
+from app.models.user import GameMode, UserBadge, UserBeatmapFavorite
 from app.services.active_board import get_active_board
 from app.services.matchmaking_profile import matchmaking_stats
 from app.services.progression import profile_progression
-from app.services.variant import Variant
-from app.services.variant import parse_variant
-from app.services.variant import supports_variant
+from app.services.variant import Variant, parse_variant, supports_variant
 
 router = APIRouter()
 

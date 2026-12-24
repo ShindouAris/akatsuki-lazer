@@ -7,44 +7,43 @@ This hub handles:
 """
 
 import logging
-from datetime import UTC
-from datetime import datetime
-from dataclasses import dataclass
-from dataclasses import field
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 
-from fastapi import APIRouter
-from fastapi import Request
-from fastapi import WebSocket
-from fastapi import WebSocketDisconnect
+from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse
-from sqlalchemy import or_
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
-from app.api.hubs.base import SignalRConnection
-from app.api.hubs.base import create_negotiate_response
-from app.api.hubs.base import extract_access_token
-from app.api.hubs.base import generate_connection_id
-from app.api.hubs.base import handle_handshake
-from app.api.hubs.base import run_message_loop
-from app.api.hubs.base import send_completion
-from app.api.hubs.base import send_invocation
-from app.api.hubs.base import send_void_completion
-from app.core.database import async_session_maker
+from app.api.hubs.base import (
+    SignalRConnection,
+    create_negotiate_response,
+    extract_access_token,
+    generate_connection_id,
+    handle_handshake,
+    run_message_loop,
+    send_completion,
+    send_invocation,
+    send_void_completion,
+)
 from app.core.config import get_settings
+from app.core.database import async_session_maker
 from app.core.security import decode_token
-from app.models.multiplayer import MultiplayerPlaylistItem
-from app.models.multiplayer import MultiplayerRoom
-from app.models.multiplayer import MultiplayerScore
-from app.models.multiplayer import RoomStatus
-from app.models.user import User
-from app.models.user import UserRelation
+from app.models.multiplayer import (
+    MultiplayerPlaylistItem,
+    MultiplayerRoom,
+    MultiplayerScore,
+    RoomStatus,
+)
+from app.models.user import User, UserRelation
 from app.protocol.enums import UserStatus
-from app.protocol.models import BeatmapUpdates
-from app.protocol.models import DailyChallengeInfo
-from app.protocol.models import MultiplayerPlaylistItemStats
-from app.protocol.models import MultiplayerRoomScoreSetEvent
-from app.protocol.models import UserActivity
-from app.protocol.models import UserPresence
+from app.protocol.models import (
+    BeatmapUpdates,
+    DailyChallengeInfo,
+    MultiplayerPlaylistItemStats,
+    MultiplayerRoomScoreSetEvent,
+    UserActivity,
+    UserPresence,
+)
 from app.services.hub_state import get_hub_state_service
 
 logger = logging.getLogger(__name__)

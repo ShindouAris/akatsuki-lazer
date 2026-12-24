@@ -1,16 +1,10 @@
 """User scores endpoints."""
 
-from fastapi import APIRouter
-from fastapi import Query
-from fastapi import status
-from sqlalchemy import and_
-from sqlalchemy import desc
-from sqlalchemy import func
-from sqlalchemy import select
+from fastapi import APIRouter, Query, status
+from sqlalchemy import and_, desc, func, select
 
 from app.api.deps import DbSession
-from app.api.v2.schemas import SoloScoreResponse
-from app.api.v2.schemas import UserMostPlayedResponse
+from app.api.v2.schemas import SoloScoreResponse, UserMostPlayedResponse
 from app.core.error import OsuError
 from app.models.beatmap import Beatmap
 from app.models.score import Score

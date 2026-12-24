@@ -9,16 +9,10 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
-from app.core.security import create_token_pair
-from app.core.security import get_password_hash
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
+from app.core.security import create_token_pair, get_password_hash
+from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
 from app.models.score import Score
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserRelation
-from app.models.user import UserStatistics
+from app.models.user import GameMode, User, UserRelation, UserStatistics
 
 
 @pytest.mark.asyncio

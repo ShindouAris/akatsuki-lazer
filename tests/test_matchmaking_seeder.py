@@ -7,17 +7,12 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import func
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.beatmap import Beatmap
-from app.models.legacy import MatchmakingPool
-from app.models.legacy import MatchmakingPoolBeatmap
-from app.seeders.matchmaking_seeder import DUEL_MODES
-from app.seeders.matchmaking_seeder import MatchmakingSeeder
-from app.seeders.matchmaking_seeder import rating_for
-from app.seeders.matchmaking_seeder import star_factor
+from app.models.legacy import MatchmakingPool, MatchmakingPoolBeatmap
+from app.seeders.matchmaking_seeder import DUEL_MODES, MatchmakingSeeder, rating_for, star_factor
 
 
 def _beatmap(beatmap_id: int, mode: str, star_rating: float, status: str = "ranked") -> dict:

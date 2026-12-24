@@ -1,26 +1,16 @@
 """User beatmaps endpoints."""
 
-from fastapi import APIRouter
-from fastapi import Query
-from fastapi import status
+from fastapi import APIRouter, Query, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import and_
-from sqlalchemy import desc
-from sqlalchemy import func
-from sqlalchemy import select
+from sqlalchemy import and_, desc, func, select
 
 from app.api.deps import DbSession
-from app.api.v2.beatmaps import _beatmap_to_compact
-from app.api.v2.beatmaps import _beatmapset_to_compact
-from app.api.v2.schemas import BeatmapsetResponse
-from app.api.v2.schemas import UserMostPlayedResponse
-from app.models.score import Score
+from app.api.v2.beatmaps import _beatmap_to_compact, _beatmapset_to_compact
+from app.api.v2.schemas import BeatmapsetResponse, UserMostPlayedResponse
 from app.core.error import OsuError
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
-from app.models.user import User
-from app.models.user import UserBeatmapFavorite
+from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
+from app.models.score import Score
+from app.models.user import User, UserBeatmapFavorite
 
 router = APIRouter()
 

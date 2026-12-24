@@ -1,7 +1,7 @@
 """Spectator hub helper behavior tests."""
 
-from collections.abc import Generator
 import time
+from collections.abc import Generator
 from time import monotonic
 
 import pytest

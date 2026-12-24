@@ -6,24 +6,17 @@ import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import Base
 from app.models import multiplayer as _multiplayer_models  # noqa: F401  (registers FK targets)
 from app.models.beatmap import BeatmapStatus
-from app.models.medal import Medal
-from app.models.medal import UserMedal
-from app.models.user import GameMode
-from app.models.user import UserStatistics
+from app.models.medal import Medal, UserMedal
+from app.models.user import GameMode, UserStatistics
 from app.services.medals import CATALOGUE
 from app.services.score_stats import process_score
 from app.services.variant import Variant
-from tests.test_score_stats import get_stats
-from tests.test_score_stats import make_beatmap
-from tests.test_score_stats import make_score
-from tests.test_score_stats import make_user
+from tests.test_score_stats import get_stats, make_beatmap, make_score, make_user
 
 TAIKO = 1
 

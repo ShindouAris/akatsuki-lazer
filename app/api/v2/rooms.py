@@ -2,38 +2,33 @@
 
 import json
 
-from fastapi import APIRouter
-from fastapi import BackgroundTasks
-from fastapi import Form
-from fastapi import HTTPException
-from fastapi import Query
-from fastapi import status
+from fastapi import APIRouter, BackgroundTasks, Form, Query, status
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
-from app.api.deps import ActiveUser
-from app.api.deps import DbSession
-from app.api.v2.schemas import BeatmapCompact
-from app.api.v2.schemas import ModResponse
-from app.api.v2.schemas import MultiplayerPlaylistItemResponse
-from app.api.v2.schemas import MultiplayerRoomCreateRequest
-from app.api.v2.schemas import MultiplayerRoomResponse
-from app.api.v2.schemas import ScoreResponse
-from app.api.v2.schemas import ScoreSubmissionRequest
-from app.api.v2.schemas import ScoreTokenResponse
-from app.api.v2.schemas import UserCompact
-from app.api.v2.beatmaps import _beatmap_to_compact
-from app.api.v2.beatmaps import create_score_token
+from app.api.deps import ActiveUser, DbSession
+from app.api.v2.beatmaps import _beatmap_to_compact, create_score_token
+from app.api.v2.schemas import (
+    ModResponse,
+    MultiplayerPlaylistItemResponse,
+    MultiplayerRoomCreateRequest,
+    MultiplayerRoomResponse,
+    ScoreResponse,
+    ScoreSubmissionRequest,
+    ScoreTokenResponse,
+    UserCompact,
+)
 from app.api.v2.scores import submit_score
 from app.core.error import OsuError
-from app.models.multiplayer import MultiplayerPlaylistItem
-from app.models.multiplayer import MultiplayerRoom
-from app.models.multiplayer import MultiplayerScore
-from app.models.score import Score
-from app.models.score import ScoreToken
-from app.models.multiplayer import RoomStatus
-from app.models.user import GameMode
-from app.models.user import User
+from app.models.multiplayer import (
+    MultiplayerPlaylistItem,
+    MultiplayerRoom,
+    MultiplayerScore,
+    RoomStatus,
+)
+from app.models.score import Score, ScoreToken
+from fastapi import HTTPException
+from app.models.user import GameMode, User
 from app.services.beatmaps import BeatmapService
 
 router = APIRouter()

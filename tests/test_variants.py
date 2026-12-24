@@ -5,28 +5,24 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import Base
 from app.models import multiplayer as _multiplayer_models  # noqa: F401  (registers FK targets)
 from app.models.beatmap import BeatmapStatus
-from app.models.user import GameMode
-from app.models.user import UserStatistics
+from app.models.user import GameMode, UserStatistics
 from app.services.leaderboard import Leaderboard
-from app.services.score_stats import process_score
-from app.services.score_stats import rebuild_user_statistics
-from app.services.variant import Variant
-from app.services.variant import board_for_request
-from app.services.variant import parse_variant
-from app.services.variant import supports_variant
-from app.services.variant import variant_for
-from app.services.variant import variant_for_mods
+from app.services.score_stats import process_score, rebuild_user_statistics
+from app.services.variant import (
+    Variant,
+    board_for_request,
+    parse_variant,
+    supports_variant,
+    variant_for,
+    variant_for_mods,
+)
 from tests.test_leaderboard import FakeRedis
-from tests.test_score_stats import make_beatmap
-from tests.test_score_stats import make_score
-from tests.test_score_stats import make_user
+from tests.test_score_stats import make_beatmap, make_score, make_user
 
 OSU, TAIKO, MANIA = GameMode.OSU, GameMode.TAIKO, GameMode.MANIA
 
@@ -106,9 +102,7 @@ def test_a_play_above_its_boards_pp_cap_awards_no_pp() -> None:
 
 
 def test_relax_and_autopilot_pp_is_not_cut_like_osus_own_formula(tmp_path: Path) -> None:
-    from app.services.pp import PPCalculationParams
-    from app.services.pp import PPService
-    from app.services.pp import pp_mods_bitwise
+    from app.services.pp import PPCalculationParams, PPService, pp_mods_bitwise
 
     lines = [
         "osu file format v14", "", "[General]", "Mode: 0", "", "[Difficulty]", "HPDrainRate:5", "CircleSize:4",

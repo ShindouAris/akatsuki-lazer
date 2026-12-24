@@ -9,12 +9,14 @@ from botocore.stub import Stubber
 
 from app.core.config import Settings
 from app.services.replay import ReplayStorageService
-from app.services.storage import LocalBackend
-from app.services.storage import ObjectStorage
-from app.services.storage import S3Backend
-from app.services.storage import StorageError
-from app.services.storage import build_storage
-from app.services.storage import replay_key
+from app.services.storage import (
+    LocalBackend,
+    ObjectStorage,
+    S3Backend,
+    StorageError,
+    build_storage,
+    replay_key,
+)
 
 
 class FakeBackend:

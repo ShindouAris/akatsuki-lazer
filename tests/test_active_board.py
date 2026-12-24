@@ -8,14 +8,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import create_token_pair
 from app.models.score import Score
-from app.models.user import GameMode
-from app.models.user import UserStatistics
-from app.services.active_board import ActiveBoard
-from app.services.active_board import get_active_board
-from app.services.active_board import set_active_board
+from app.models.user import GameMode, UserStatistics
+from app.services.active_board import ActiveBoard, get_active_board, set_active_board
 from app.services.variant import Variant
-from tests.test_internal_multiplayer import make_beatmap
-from tests.test_internal_multiplayer import make_user
+from tests.test_internal_multiplayer import make_beatmap, make_user
 
 
 class FakeRedis:

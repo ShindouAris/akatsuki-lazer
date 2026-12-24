@@ -13,9 +13,7 @@ import app.api.hubs.spectator as spectator_hub
 from app.api.hubs.base import SIGNALR_RECORD_SEPARATOR
 from app.core.security import create_token_pair
 from app.protocol.enums import SpectatedUserState
-from app.protocol.models import FrameDataBundle
-from app.protocol.models import FrameHeader
-from app.protocol.models import SpectatorState
+from app.protocol.models import FrameDataBundle, FrameHeader, SpectatorState
 from app.services.hub_state import StoredPlayingState
 
 

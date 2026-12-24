@@ -14,34 +14,19 @@ Design notes:
 import json
 import logging
 import secrets
-from datetime import UTC
-from datetime import datetime
-from typing import Annotated
-from typing import Any
-from typing import Literal
+from datetime import UTC, datetime
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter
-from fastapi import Depends
-from fastapi import Header
-from fastapi import Response
-from fastapi import status
-from pydantic import BaseModel
-from pydantic import Field
-from pydantic import model_validator
-from sqlalchemy import delete
-from sqlalchemy import select
-from sqlalchemy import update
+from fastapi import APIRouter, Depends, Header, Response, status
+from pydantic import BaseModel, Field, model_validator
+from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import DbSession
 from app.core.config import get_settings
 from app.core.error import OsuError
-from app.models.multiplayer import MultiplayerPlaylistItem
-from app.models.multiplayer import MultiplayerRoom
-from app.models.multiplayer import RoomStatus
-from app.models.multiplayer import RoomType
-from app.models.user import User
-from app.models.user import UserRelation
+from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerRoom, RoomStatus, RoomType
+from app.models.user import User, UserRelation
 from app.services.beatmaps import BeatmapService
 from app.services.chat import sync_room_members
 

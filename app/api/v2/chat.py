@@ -4,20 +4,13 @@ Only the chat of multiplayer rooms exists (see ``app.services.chat``): a room's 
 room. Public channels and private messages are not available.
 """
 
-from typing import Annotated
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
-from fastapi import Form
-from fastapi import Query
-from fastapi import Response
-from fastapi import status
+from fastapi import APIRouter, Form, Query, Response, status
 
-from app.api.deps import CurrentUser
-from app.api.deps import DbSession
+from app.api.deps import CurrentUser, DbSession
 from app.core.error import OsuError
-from app.models.chat import ChatChannelMember
-from app.models.chat import ChatMessage
+from app.models.chat import ChatChannelMember, ChatMessage
 from app.services import chat as chat_service
 
 router = APIRouter()

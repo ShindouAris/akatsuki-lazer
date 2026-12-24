@@ -1,20 +1,20 @@
 import asyncio
-from logging.config import fileConfig
 import os
+from logging.config import fileConfig
 
+from dotenv import load_dotenv
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
 from alembic import context
 from app.core.database import Base
 from app.models.beatmap import *
+from app.models.chat import *
+from app.models.legacy import *
+from app.models.medal import *
 from app.models.multiplayer import *
 from app.models.score import *
 from app.models.user import *
-from app.models.legacy import *
-from app.models.chat import *
-from app.models.medal import *
-from dotenv import load_dotenv
 
 load_dotenv()
 

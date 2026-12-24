@@ -2,22 +2,21 @@ from __future__ import annotations
 
 import os
 import random
-from datetime import UTC
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
-from sqlalchemy import delete
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.beatmap import Beatmap
-from app.models.beatmap import BeatmapDifficulty
-from app.models.beatmap import BeatmapFailtimes
-from app.models.beatmap import BeatmapSet
-from app.models.beatmap import BeatmapStatus
-from app.models.user import GameMode
-from app.models.user import User
+from app.models.beatmap import (
+    Beatmap,
+    BeatmapDifficulty,
+    BeatmapFailtimes,
+    BeatmapSet,
+    BeatmapStatus,
+)
+from app.models.user import GameMode, User
 from app.seeders.base import Seeder
 
 OSU_API_V1_URL = "https://osu.ppy.sh/api/get_beatmaps"

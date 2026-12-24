@@ -1,16 +1,12 @@
 """User-related business logic."""
 
-from datetime import UTC
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_password_hash
-from app.core.security import verify_password
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserStatistics
+from app.core.security import get_password_hash, verify_password
+from app.models.user import GameMode, User, UserStatistics
 
 
 async def create_user(

@@ -11,27 +11,26 @@ Example:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from dataclasses import field
-from datetime import UTC
-from datetime import datetime
-from datetime import timedelta
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import msgpack
 
-from app.protocol.enums import HIT_RESULT_FROM_NAME
-from app.protocol.enums import HIT_RESULT_NAMES
-from app.protocol.enums import DownloadState
-from app.protocol.enums import HitResult
-from app.protocol.enums import MatchType
-from app.protocol.enums import MultiplayerRoomState
-from app.protocol.enums import MultiplayerUserState
-from app.protocol.enums import QueueMode
-from app.protocol.enums import ReplayButtonState
-from app.protocol.enums import SpectatedUserState
-from app.protocol.enums import UserActivityType
-from app.protocol.enums import UserStatus
+from app.protocol.enums import (
+    HIT_RESULT_FROM_NAME,
+    HIT_RESULT_NAMES,
+    DownloadState,
+    HitResult,
+    MatchType,
+    MultiplayerRoomState,
+    MultiplayerUserState,
+    QueueMode,
+    ReplayButtonState,
+    SpectatedUserState,
+    UserActivityType,
+    UserStatus,
+)
 
 
 def _stats_to_msgpack(stats: dict[str, int]) -> dict[int, int]:

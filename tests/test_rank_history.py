@@ -1,41 +1,34 @@
 """Tests for the daily rank history (app.services.rank_history) and the profile rank graph."""
 
 from collections.abc import AsyncGenerator
-from datetime import UTC
-from datetime import date
-from datetime import datetime
-from datetime import timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.ext.asyncio import async_sessionmaker
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from app.core.database import Base
 from app.core.security import create_token_pair
 from app.models import multiplayer as _multiplayer_models  # noqa: F401  (registers FK targets)
 from app.models.beatmap import BeatmapStatus
-from app.models.user import GameMode
-from app.models.user import UserRankHistory
-from app.services.leaderboard import Leaderboard
-from app.services.leaderboard import set_leaderboard
-from app.services.rank_history import HISTORY_LENGTH
-from app.services.rank_history import build_history
-from app.services.rank_history import get_rank_history
-from app.services.rank_history import record_rank
-from app.services.rank_history import seconds_until_snapshot
-from app.services.rank_history import snapshot_ranks
-from app.services.rank_history import today
+from app.models.user import GameMode, UserRankHistory
+from app.services.leaderboard import Leaderboard, set_leaderboard
+from app.services.rank_history import (
+    HISTORY_LENGTH,
+    build_history,
+    get_rank_history,
+    record_rank,
+    seconds_until_snapshot,
+    snapshot_ranks,
+    today,
+)
 from app.services.score_stats import process_score
 from tests.test_leaderboard import FakeRedis
 from tests.test_live_ranks import add_player
-from tests.test_score_stats import make_beatmap
-from tests.test_score_stats import make_score
-from tests.test_score_stats import make_user
+from tests.test_score_stats import make_beatmap, make_score, make_user
 
 OSU = GameMode.OSU
 TODAY = date(2026, 6, 15)

@@ -3,10 +3,21 @@
 # Chỉ cần import vào thôi, code nó tự chạy <(")
 #########################################################
 
-from logging import Filter, StreamHandler, INFO, ERROR, Formatter, WARNING, basicConfig, FileHandler, DEBUG, getLogger
-from os import makedirs
-from sys import stdout, stderr
+from logging import (
+    DEBUG,
+    ERROR,
+    INFO,
+    WARNING,
+    FileHandler,
+    Filter,
+    Formatter,
+    StreamHandler,
+    basicConfig,
+    getLogger,
+)
 from logging.config import dictConfig
+from os import makedirs
+from sys import stderr, stdout
 
 from colorama import Fore, Style, init
 

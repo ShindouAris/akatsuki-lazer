@@ -7,13 +7,9 @@ import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import create_token_pair
-from app.core.security import get_password_hash
-from app.models.user import GameMode
-from app.models.user import User
-from app.models.user import UserStatistics
-from app.services.leaderboard import Leaderboard
-from app.services.leaderboard import set_leaderboard
+from app.core.security import create_token_pair, get_password_hash
+from app.models.user import GameMode, User, UserStatistics
+from app.services.leaderboard import Leaderboard, set_leaderboard
 from tests.test_leaderboard import FakeRedis
 
 

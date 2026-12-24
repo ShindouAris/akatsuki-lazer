@@ -6,8 +6,7 @@ modules fail with "Table 'matchmaking_pools' is already defined", so this module
 that sit on top of that model.
 """
 
-from enum import Enum
-from enum import IntEnum
+from enum import Enum, IntEnum
 
 from app.models.legacy import MatchmakingPool
 

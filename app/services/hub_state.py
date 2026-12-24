@@ -24,10 +24,7 @@ import redis.asyncio as redis
 
 from app.core.config import get_settings
 from app.protocol.enums import UserStatus
-from app.protocol.models import FrameDataBundle
-from app.protocol.models import SpectatorState
-from app.protocol.models import UserActivity
-from app.protocol.models import UserPresence
+from app.protocol.models import FrameDataBundle, SpectatorState, UserActivity, UserPresence
 
 logger = logging.getLogger(__name__)
 
