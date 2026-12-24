@@ -249,11 +249,24 @@ curl -k -X PUT    -H "Authorization: Bearer $TOKEN" -F "country_code=JP"   https
 curl -k -X DELETE -H "Authorization: Bearer $TOKEN" https://localhost:8000/api/v2/me/avatar                         # same for /cover
 ```
 
+### New client API support
+
+Run `alembic upgrade head` before using these endpoints. The Docker app runs migrations on startup.
+
+- Results V2 uses `GET /beatmapsets/{id}/ratings` to read the local average and your vote. POST a form
+  with `rating` from 1 to 10 to vote, or POST without a rating to clear it. Search includes `has_favourited`.
+- New beatmapsets store the source's online timing `offset` in milliseconds. Existing cached sets default
+  to zero until refreshed.
+- Single-user profiles and `/me` include `matchmaking_stats` for active ranked pools, with the latest
+  ten results per pool. Rating and rank follow the multiplayer hub.
+- RX Perfect Timing uses the existing Relax board and PP rules. Results V2 can still show locally calculated
+  PP when the client has a performance breakdown.
+
 ### Missing or incomplete
 
 - Forums, comments, beatmap discussions, news, wiki, score pins, spotlights, site teams.
 - Scoring per team in team versus results; free-style rooms.
-- `has_favourited` is filled only on `GET /beatmapsets/{id}` and `/beatmapsets/lookup`, not on search results.
+- Season statistics, Daily Challenge statistics and pinned profile badges.
 - The unmodified-client patch and an nginx + certbot deployment (see above) are untested.
 - Real-client testing is manual: expect rough edges when two clients play ranked play.
 

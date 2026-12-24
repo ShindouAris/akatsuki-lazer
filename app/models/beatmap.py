@@ -70,6 +70,7 @@ class BeatmapSet(Base):
 
     # Stats
     play_count: Mapped[int] = mapped_column(default=0)
+    offset: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     favourite_count: Mapped[int] = mapped_column(default=0)
 
     # Media

@@ -280,6 +280,16 @@ class OAuthToken(Base):
         return self.scopes.split() if self.scopes else []
 
 
+class UserBeatmapRating(Base):
+    __tablename__ = "user_beatmap_ratings"
+
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    beatmapset_id: Mapped[int] = mapped_column(
+        ForeignKey("beatmapsets.id", ondelete="CASCADE"), primary_key=True, index=True,
+    )
+    rating: Mapped[int] = mapped_column(Integer)
+
+
 class UserBeatmapFavorite(Base):
     """User favorite beatmapsets."""
 

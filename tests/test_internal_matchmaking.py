@@ -464,6 +464,16 @@ async def test_ranked_win_moves_ratings_and_is_recorded(
     assert round(parse_elo_data(winner_stats.elo_data).mu) == body["ratings"][str(one.id)]
     assert json.loads(winner_stats.elo_data)["contests"] == 1
 
+    profile = await client.get(f"/api/v2/users/{one.id}")
+    stats, = profile.json()["matchmaking_stats"]
+    assert stats["pool"]["id"] == pool.id
+    assert stats["rating"] == body["ratings"][str(one.id)]
+    assert stats["plays"] == stats["first_placements"] == 1
+    assert stats["rank"] in (1, 2) and not stats["is_rating_provisional"]
+    entry, = stats["recent_history"]
+    assert entry["room_id"] == 7 and entry["result"] == "win"
+    assert entry["elo_after"] == stats["rating"] and entry["created_at"]
+
 
 async def test_a_draw_is_recorded_as_one_and_helps_the_lower_rated_player(
     client: AsyncClient, db_session: AsyncSession

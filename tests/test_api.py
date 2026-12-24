@@ -242,7 +242,9 @@ async def test_lookup_returns_every_user_of_a_batch_in_request_order(
 
 
 @pytest.mark.asyncio
-async def test_favouriting_a_beatmapset(client: AsyncClient, db_session: AsyncSession) -> None:
+async def test_favouriting_a_beatmapset(
+    client: AsyncClient, db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch,
+) -> None:
     user = User(
         username="favouriter",
         email="favouriter@example.com",
@@ -267,6 +269,18 @@ async def test_favouriting_a_beatmapset(client: AsyncClient, db_session: AsyncSe
     set_url = f"/api/v2/beatmapsets/{beatmapset.id}"
     assert (await client.get(set_url, headers=headers)).json()["has_favourited"] is True
     assert (await client.get(set_url)).json()["has_favourited"] is False
+
+    from app.services.beatmaps import BeatmapService, BeatmapsetSearchResult
+
+    sets = [{"id": beatmapset.id}, {"id": beatmapset.id + 1}]
+
+    async def search(*args, **kwargs):
+        return BeatmapsetSearchResult(beatmapsets=sets, cursor_string=None, total=2)
+
+    monkeypatch.setattr(BeatmapService, "search_beatmapsets", search)
+    for auth, expected in [(headers, [True, False]), ({}, [False, False])]:
+        results = await client.get("/api/v2/beatmapsets/search", headers=auth)
+        assert [s["has_favourited"] for s in results.json()["beatmapsets"]] == expected
 
     removed = await client.post(url, data={"action": "unfavourite"}, headers=headers)
     assert removed.json() == {"favourite_count": 5}
@@ -1214,3 +1228,30 @@ async def test_pp_calculate_api_compatibility(
     assert payload["details"]["pp_speed"] is None
     assert payload["details"]["pp_acc"] is None
     assert payload["details"]["pp_flashlight"] is None
+
+
+@pytest.mark.asyncio
+async def test_results_ratings(client: AsyncClient, db_session: AsyncSession) -> None:
+    users = [
+        User(username=name, email=f"{name}@example.com", password_hash="unused", country_acronym="US")
+        for name in ("voter1", "voter2")
+    ]
+    bs = BeatmapSet(artist="a", title="t", creator="c", status=BeatmapStatus.RANKED, offset=-17)
+    db_session.add_all([bs, *users])
+    await db_session.commit()
+    a, b = [{"Authorization": f"Bearer {create_token_pair(u.id, ['*']).access_token}"} for u in users]
+    url = f"/api/v2/beatmapsets/{bs.id}"
+    assert (await client.get(url)).json()["offset"] == -17
+    url += "/ratings"
+    assert (await client.post(url, data={"rating": 1})).status_code in (401, 403)
+    assert (await client.get(url)).json()["disallow_rating_reason"]
+    assert (await client.post(url, headers=a, data={"rating": 11})).status_code == 422
+    for headers, value in [(a, 1), (a, 10), (b, 1)]:
+        assert (await client.post(url, headers=headers, data={"rating": value})).status_code == 204
+    assert (await client.get(url, headers=a)).json() == {
+        "user_rating": 10, "total_rating": 5.5, "disallow_rating_reason": None,
+    }
+    assert (await client.post(url, headers=a)).status_code == 204
+    assert (await client.post(url, headers=a)).status_code == 204
+    assert (await client.get(url, headers=a)).json()["user_rating"] is None
+    assert (await client.get(url, headers=b)).json()["total_rating"] == 1

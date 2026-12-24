@@ -16,6 +16,7 @@ async def test_cache_beatmapset_ignores_missing_owner_user(db_session: AsyncSess
 
     beatmapset = await service._cache_beatmapset({
         "id": 123456,
+        "offset": -23,
         "user_id": 19425672,
         "artist": "artist",
         "title": "title",
@@ -29,6 +30,7 @@ async def test_cache_beatmapset_ignores_missing_owner_user(db_session: AsyncSess
     result = await db_session.execute(select(BeatmapSet).where(BeatmapSet.id == 123456))
     persisted = result.scalar_one()
     assert persisted.user_id is None
+    assert persisted.offset == -23
 
 
 @pytest.mark.asyncio

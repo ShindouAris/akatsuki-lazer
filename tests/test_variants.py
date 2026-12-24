@@ -74,6 +74,11 @@ def test_boards_follow_what_each_ruleset_supports() -> None:
 def test_lazer_mod_objects_are_classified_too() -> None:
     mods = [{"acronym": "HD", "settings": {}}, {"acronym": "RX"}, "junk"]
     assert variant_for_mods(mods, 0) == Variant.RELAX
+    from app.api.v2.schemas import ModResponse
+
+    rx = {"acronym": "RX", "settings": {"perfect_timing": True}}
+    assert ModResponse.model_validate(rx).model_dump() == rx
+    assert variant_for_mods([rx], 0) == Variant.RELAX
     assert variant_for_mods(None, 0) == Variant.VANILLA
 
 

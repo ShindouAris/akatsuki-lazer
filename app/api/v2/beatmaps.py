@@ -11,6 +11,10 @@ from fastapi import HTTPException
 from fastapi import Query
 from fastapi import status
 from fastapi.responses import StreamingResponse
+from sqlalchemy import delete
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy import or_
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
@@ -31,6 +35,7 @@ from app.models.multiplayer import MultiplayerPlaylistItem
 from app.models.score import ScoreToken
 from app.models.user import GameMode
 from app.models.user import UserBeatmapFavorite
+from app.models.user import UserBeatmapRating
 from app.services.beatmaps import BeatmapService
 
 router = APIRouter()
@@ -106,6 +111,7 @@ def _beatmapset_to_compact(beatmapset: BeatmapSet) -> BeatmapsetCompact:
         user_id=beatmapset.user_id or 0,
         status=_status_to_string(beatmapset.status),
         play_count=beatmapset.play_count,
+        offset=beatmapset.offset,
         favourite_count=beatmapset.favourite_count,
     )
 
@@ -122,6 +128,7 @@ def _beatmapset_to_response(beatmapset: BeatmapSet) -> BeatmapsetResponse:
         user_id=beatmapset.user_id or 0,
         status=_status_to_string(beatmapset.status),
         play_count=beatmapset.play_count,
+        offset=beatmapset.offset,
         favourite_count=beatmapset.favourite_count,
         source=beatmapset.source,
         tags=beatmapset.tags,
@@ -332,6 +339,7 @@ async def _search_beatmapsets_db(
                 user_id=bs.user_id,
                 status=_status_to_string(bs.status),
                 play_count=bs.play_count,
+                offset=bs.offset,
                 favourite_count=bs.favourite_count,
                 source=bs.source,
                 tags=bs.tags,
@@ -384,6 +392,7 @@ async def _search_beatmapsets_api(
 @router.get("/beatmapsets/search")
 async def search_beatmapsets(
     db: DbSession,
+    user: OptionalUser,
     q: str | None = Query(None, description="Search query"),
     m: int | None = Query(None, description="Game mode (0-3)"),
     s: str | None = Query(None, description="Status filter"),
@@ -396,7 +405,17 @@ async def search_beatmapsets(
     is available via _search_beatmapsets_db but currently unused.
     """
     # Use API-based search (mirror service)
-    return await _search_beatmapsets_api(db, q, m, s, sort, cursor_string)
+    result = await _search_beatmapsets_api(db, q, m, s, sort, cursor_string)
+    sets = result["beatmapsets"]
+    favourites = set()
+    if user and sets:
+        favourites = set(await db.scalars(select(UserBeatmapFavorite.beatmapset_id).where(
+            UserBeatmapFavorite.user_id == user.id,
+            UserBeatmapFavorite.beatmapset_id.in_([item["id"] for item in sets]),
+        )))
+    result["beatmapsets"] = [dict(item, has_favourited=item["id"] in favourites) for item in sets]
+    return result
+
 
 async def _with_has_favourited(
     response: BeatmapsetResponse, db: DbSession, user: OptionalUser,
@@ -458,6 +477,48 @@ async def get_beatmapset(db: DbSession, user: OptionalUser, beatmapset_id: int) 
         await service.close()
 
 
+async def _require_beatmapset(db: DbSession, beatmapset_id: int) -> BeatmapSet:
+    service = BeatmapService(db)
+    try:
+        beatmapset = await service.get_beatmapset(beatmapset_id)  # fetches it from the mirror when new
+    finally:
+        await service.close()
+    if beatmapset is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Beatmapset not found")
+    return beatmapset
+
+
+@router.get("/beatmapsets/{beatmapset_id}/ratings")
+async def get_beatmapset_rating(db: DbSession, user: OptionalUser, beatmapset_id: int) -> dict:
+    await _require_beatmapset(db, beatmapset_id)
+    vote = await db.get(UserBeatmapRating, (user.id, beatmapset_id)) if user else None
+    average = await db.scalar(select(func.avg(UserBeatmapRating.rating)).where(
+        UserBeatmapRating.beatmapset_id == beatmapset_id,
+    ))
+    return {
+        "disallow_rating_reason": None if user else "Sign in to rate this beatmap.",
+        "total_rating": float(average or 0),
+        "user_rating": vote.rating if vote else None,
+    }
+
+
+@router.post("/beatmapsets/{beatmapset_id}/ratings", status_code=204)
+async def rate_beatmapset(
+    db: DbSession, user: ActiveUser, beatmapset_id: int, rating: int | None = Form(None, ge=1, le=10),
+) -> None:
+    await _require_beatmapset(db, beatmapset_id)
+    if rating is None:  # lazer omits the field when toggling a vote off.
+        await db.execute(delete(UserBeatmapRating).where(
+            UserBeatmapRating.user_id == user.id, UserBeatmapRating.beatmapset_id == beatmapset_id,
+        ))
+    else:
+        insert = sqlite_insert if db.get_bind().dialect.name == "sqlite" else pg_insert
+        await db.execute(insert(UserBeatmapRating).values(
+            user_id=user.id, beatmapset_id=beatmapset_id, rating=rating,
+        ).on_conflict_do_update(index_elements=["user_id", "beatmapset_id"], set_={"rating": rating}))
+    await db.commit()
+
+
 @router.post("/beatmapsets/{beatmapset_id}/favourites")
 async def set_beatmapset_favourite(
     db: DbSession,
@@ -470,13 +531,7 @@ async def set_beatmapset_favourite(
     if action not in ("favourite", "unfavourite"):
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="Invalid action")
 
-    service = BeatmapService(db)
-    try:
-        beatmapset = await service.get_beatmapset(beatmapset_id)  # fetches it from the mirror when new
-    finally:
-        await service.close()
-    if beatmapset is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Beatmapset not found")
+    beatmapset = await _require_beatmapset(db, beatmapset_id)
 
     existing = await db.get(UserBeatmapFavorite, (user.id, beatmapset_id))
     if action == "favourite" and existing is None:

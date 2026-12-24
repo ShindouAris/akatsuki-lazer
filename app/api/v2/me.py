@@ -14,6 +14,7 @@ from app.api.v2.schemas import UserStatisticsResponse
 from app.models.user import GameMode
 from app.models.user import UserBeatmapFavorite
 from app.services.active_board import get_active_board
+from app.services.matchmaking_profile import matchmaking_stats
 from app.services.variant import Variant
 from app.services.variant import parse_variant
 from app.services.variant import supports_variant
@@ -110,6 +111,7 @@ async def get_current_user(user: CurrentUser, db: DbSession) -> UserResponse:
         join_date=user.created_at,
         last_visit=user.last_visit,
         statistics=stats,
+        matchmaking_stats=await matchmaking_stats(db, user.id),
     )
     return await with_medals(await with_live_ranks(response, user, mode, db, board), db)
 
@@ -161,5 +163,6 @@ async def get_current_user_mode(
         join_date=user.created_at,
         last_visit=user.last_visit,
         statistics=stats,
+        matchmaking_stats=await matchmaking_stats(db, user.id),
     )
     return await with_medals(await with_live_ranks(response, user, mode_enum, db, board), db)

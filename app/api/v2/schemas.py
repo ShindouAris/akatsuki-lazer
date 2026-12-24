@@ -105,6 +105,7 @@ class Kudosu(BaseModel):
 class UserResponse(UserCompact):
     """Full user profile response."""
 
+    matchmaking_stats: list[dict] = Field(default_factory=list)
     kudosu: Kudosu = Field(default_factory=Kudosu)
 
     # The client only builds the profile sections listed here (and in this order).
@@ -192,6 +193,7 @@ class BeatmapsetCompact(BaseModel):
     user_id: int = 0
     status: str = "pending"
     play_count: int = 0
+    offset: int = 0
     favourite_count: int = 0
     # Whether the requesting user favourited the set (the favourite button's state); False when signed out.
     has_favourited: bool = False

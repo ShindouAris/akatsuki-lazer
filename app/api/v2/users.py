@@ -40,6 +40,7 @@ from app.services.user_service import create_user
 from app.services.user_service import get_user_by_email
 from app.services.user_service import get_user_by_username
 from app.services.active_board import get_active_board
+from app.services.matchmaking_profile import matchmaking_stats
 from app.services.variant import Variant
 from app.services.variant import parse_variant
 from app.services.variant import supports_variant
@@ -314,6 +315,7 @@ async def with_profile_extras(
         "monthly_playcounts": [HistoryCount(start_date=m, count=c) for m, c in sorted(monthly.items())],
         "rank_highest": highest,
         "statistics_rulesets": rulesets,
+        "matchmaking_stats": await matchmaking_stats(db, user.id),
     })
 
 
