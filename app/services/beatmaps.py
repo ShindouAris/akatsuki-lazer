@@ -4,6 +4,7 @@ import logging
 import time
 import zipfile
 from collections.abc import AsyncIterator
+from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -354,18 +355,22 @@ class BeatmapService:
         if no_video:
             path += "?noVideo=1"
 
-        async with await self._get_osu_api_client() as client:
-            async with client.stream("GET", path) as response:
-                if response.status_code != 200:
-                    raise Exception(
-                        f"Failed to download beatmapset {beatmapset_id}: {response.status_code}",
-                    )
-                async for chunk in response.aiter_bytes(chunk_size=8192):
-                    yield chunk
+        async with (
+            await self._get_osu_api_client() as client,
+            client.stream("GET", path) as response,
+        ):
+            if response.status_code != 200:
+                raise Exception(
+                    f"Failed to download beatmapset {beatmapset_id}: {response.status_code}",
+                )
+            async for chunk in response.aiter_bytes(chunk_size=8192):
+                yield chunk
 
     async def get_beatmap(self, beatmap_id: int) -> Beatmap | None:
         """Get a beatmap by ID, fetching from external source if not in database."""
         # 1. Check local database first
+        if self.db is None:
+            return None
         result = await self.db.execute(
             select(Beatmap)
             .options(selectinload(Beatmap.beatmapset))
@@ -398,6 +403,9 @@ class BeatmapService:
         Note: Mirror doesn't support checksum lookup, only the official osu! API does.
         """
         # 1. Check local database first
+        if self.db is None:
+            return None
+
         result = await self.db.execute(
             select(Beatmap)
             .options(selectinload(Beatmap.beatmapset))
@@ -423,6 +431,8 @@ class BeatmapService:
     async def get_beatmapset(self, beatmapset_id: int) -> BeatmapSet | None:
         """Get a beatmapset by ID, fetching from external source if not in database."""
         # 1. Check local database first
+        if self.db is None:
+            return None
         result = await self.db.execute(
             select(BeatmapSet)
             .options(selectinload(BeatmapSet.beatmaps))
@@ -825,10 +835,8 @@ class BeatmapService:
             # Parse cursor for offset
             offset = 0
             if cursor_string:
-                try:
+                with suppress(ValueError):
                     offset = int(cursor_string)
-                except ValueError:
-                    pass
 
             params: dict[str, Any] = {
                 "query": query or "",
@@ -854,11 +862,12 @@ class BeatmapService:
             beatmapsets = []
             for cg_set in cheesegull_results:
                 beatmapset = self._cheesegull_to_v2_beatmapset(cg_set)
-                beatmapsets.append(beatmapset)
+                if beatmapset is not None:
+                    beatmapsets.append(beatmapset)
 
             # Calculate next cursor
             next_cursor = None
-            if len(beatmapsets) == 50:
+            if len(cheesegull_results) == 50:
                 next_cursor = str(offset + 50)
 
             return BeatmapsetSearchResult(
@@ -874,8 +883,12 @@ class BeatmapService:
             logger.error(f"Error searching beatmapsets from mirror: {e}")
             return BeatmapsetSearchResult(beatmapsets=[], cursor_string=None, total=0)
 
-    def _cheesegull_to_v2_beatmapset(self, cg_set: dict[str, Any]) -> dict[str, Any]:
+    def _cheesegull_to_v2_beatmapset(self, cg_set: dict[str, Any]) -> dict[str, Any] | None:
         """Convert cheesegull beatmapset format to osu! API v2 format."""
+        set_id = cg_set.get("SetID")
+        if set_id is None:
+            return None
+
         status_map = {
             -2: "graveyard",
             -1: "wip",
@@ -891,7 +904,7 @@ class BeatmapService:
         for cg_bm in cg_set.get("ChildrenBeatmaps", []):
             beatmaps.append({
                 "id": cg_bm.get("BeatmapID"),
-                "beatmapset_id": cg_set.get("SetID"),
+                "beatmapset_id": set_id,
                 "version": cg_bm.get("DiffName", ""),
                 "mode": cg_bm.get("Mode", 0),
                 "mode_int": cg_bm.get("Mode", 0),
@@ -908,7 +921,6 @@ class BeatmapService:
             })
 
         # Generate cover URLs from osu! assets CDN
-        set_id = cg_set.get("SetID")
         covers = _generate_cover_urls(set_id)
 
         return {
@@ -941,7 +953,9 @@ class BeatmapService:
 
     async def _cache_beatmap(self, data: dict[str, Any]) -> Beatmap:
         """Cache beatmap data in database."""
-        # Check if beatmap already exists
+        if self.db is None:
+            raise RuntimeError("Caching a beatmap requires a database session")
+
         result = await self.db.execute(
             select(Beatmap)
             .options(selectinload(Beatmap.beatmapset))
@@ -1010,6 +1024,9 @@ class BeatmapService:
 
     async def _cache_beatmapset(self, data: dict[str, Any]) -> BeatmapSet:
         """Cache beatmapset data in database."""
+        if self.db is None:
+            raise RuntimeError("Caching a beatmapset requires a database session")
+
         result = await self.db.execute(
             select(BeatmapSet).where(BeatmapSet.id == data["id"]),
         )

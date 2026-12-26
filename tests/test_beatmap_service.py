@@ -1,5 +1,6 @@
 """Beatmap service tests."""
 
+import httpx
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -82,3 +83,25 @@ async def test_has_leaderboard_search_leaves_out_qualified_maps(db_session: Asyn
     assert [s["status"] for s in leaderboard.beatmapsets] == ["ranked", "loved", "approved"]
     assert leaderboard.cursor_string == "next"  # paging is the source's, untouched
     assert len(qualified.beatmapsets) == 5  # other categories are not trimmed
+
+
+@pytest.mark.asyncio
+async def test_mirror_search_skips_missing_set_id_without_losing_next_page(
+    db_session: AsyncSession, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    service = BeatmapService(db_session)
+    monkeypatch.setattr(service, "_settings", service._settings.model_copy(update={"use_beatmap_mirror": True}))
+    rows = [{"Artist": "Missing ID"}, *({"SetID": i} for i in range(1, 50))]
+
+    async with httpx.AsyncClient(
+        base_url="https://mirror.example",
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=rows)),
+    ) as mirror:
+        async def get_client():
+            return mirror
+
+        monkeypatch.setattr(service, "_get_http_client", get_client)
+        result = await service.search_beatmapsets(status="any")
+
+    assert [item["id"] for item in result.beatmapsets] == list(range(1, 50))
+    assert result.cursor_string == "50"
