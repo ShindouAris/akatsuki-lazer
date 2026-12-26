@@ -25,6 +25,7 @@ dependencies = [
     "colorama>=0.4.6",
     "openskill>=6.2.0",
     "boto3>=1.35.0",
+    "markdown-it-py>=3.0,<5",
 ]
 
 [project.optional-dependencies]

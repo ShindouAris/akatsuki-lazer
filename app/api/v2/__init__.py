@@ -26,6 +26,7 @@ from app.api.v2 import (
     user_scores,
     users,
     verification,
+    wiki,
 )
 
 router = APIRouter(prefix="/api/v2")
@@ -54,3 +55,4 @@ router.include_router(news.router, tags=["News"])
 router.include_router(teams.router, tags=["Teams"])
 router.include_router(moderation.router, tags=["Moderation"])
 router.include_router(verification.router, tags=["Email"])
+router.include_router(wiki.router, tags=["Wiki"])

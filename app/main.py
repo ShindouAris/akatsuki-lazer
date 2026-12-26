@@ -28,6 +28,7 @@ from app.api.v2.oauth import router as oauth_router
 from app.api.v2.profile_assets import assets_router
 from app.api.v2.users import root_registration_router
 from app.api.v2.verification import pages as verification_pages
+from app.api.v2.wiki import pages as wiki_pages
 from app.core.config import get_settings
 from app.core.database import async_session_maker, close_db
 from app.core.error import OsuError
@@ -124,6 +125,7 @@ app.include_router(news_pages)
 app.include_router(discussion_pages)
 app.include_router(moderation_pages)
 app.include_router(verification_pages)
+app.include_router(wiki_pages)
 
 # Include root registration endpoint for osu! compatibility (/users)
 app.include_router(root_registration_router, tags=["Users"])

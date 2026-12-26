@@ -92,6 +92,10 @@ equal the server URL.
 For local testing the development CA must be trusted by the machine running the client, otherwise it cannot reach
 the hubs. Test accounts can be created through registration in the client.
 
+Players can also find connection instructions in the in-game Wiki tab or at `/wiki/Main_page` in a browser.
+The guide is available in Vietnamese and English. It uses the configured public `API_BASE_URL` and
+`OAUTH_CLIENT_ID`. To edit the guide, see [the Markdown source](app/wiki_pages/).
+
 ## Connecting an unmodified osu!lazer client
 
 The official client has no custom-server setting, so it needs a small source patch: point its endpoint
@@ -348,7 +352,7 @@ to null to clear it. Full rating history is available under
 ### Missing or incomplete
 
 - Beatmap submission from the editor, nomination and modding workflow.
-- Forums, wiki, comment reporting, browser discussion posting, and team management UI.
+- Forums, chat message reporting, browser discussion posting, and team management UI.
 - The unmodified-client patch and an nginx + certbot deployment (see above) are untested.
 - Real-client testing is manual: expect rough edges when two clients play ranked play.
 
