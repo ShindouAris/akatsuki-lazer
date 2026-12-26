@@ -200,7 +200,7 @@ def _build_catalogue() -> list[MedalRule]:
     }
     for mode, ids in rank_ids.items():
         # osu-web has no icons for these; borrow the skill ones so the unlock still shows a medal.
-        for (medal_id, threshold), icon_stars in zip(zip(ids, (50_000, 10_000, 5_000, 1_000)), (5, 6, 7, 8)):
+        for (medal_id, threshold), icon_stars in zip(zip(ids, (50_000, 10_000, 5_000, 1_000), strict=False), (5, 6, 7, 8), strict=False):
             rules.append(MedalRule(medal_id, f"{_MODE_NAMES[mode]} Top {threshold:,}",
                                    f"Reach the top {threshold:,} in {_MODE_NAMES[mode]}.", "Rank", mode,
                                    _global_rank(threshold), icon=f"{_ICON_PREFIX[mode]}-skill-pass-{icon_stars}"))

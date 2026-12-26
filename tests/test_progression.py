@@ -7,7 +7,8 @@ from app.models.beatmap import BeatmapStatus
 from app.models.legacy import MatchmakingPool, MatchmakingUserEloHistory, RankedSeason
 from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerRoom, MultiplayerScore, RoomType
 from app.models.user import UserBadge
-from tests.test_score_stats import make_beatmap, make_score, make_user, session_maker
+from tests.test_score_stats import make_beatmap, make_score, make_user
+from tests.test_score_stats import session_maker as session_maker
 
 
 @pytest.mark.asyncio
@@ -75,8 +76,9 @@ async def test_progression_profile_and_pin_permissions(client, db_session):
 
 @pytest.mark.asyncio
 async def test_schedule_and_reward_commands(session_maker, monkeypatch):
-    from app import manage_progression
     from sqlalchemy import func, select
+
+    from app import manage_progression
 
     monkeypatch.setattr(manage_progression, "async_session_maker", session_maker)
     now = datetime.now(UTC)

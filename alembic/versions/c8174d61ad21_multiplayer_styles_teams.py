@@ -1,5 +1,6 @@
 """Keep freestyle and the starting teams with each playlist item."""
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "c8174d61ad21"

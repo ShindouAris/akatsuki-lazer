@@ -13,7 +13,6 @@ from sqlalchemy.orm import aliased, selectinload
 from app.api.deps import ActiveUser, DbSession, OptionalUser
 from app.api.hubs.metadata import send_multiplayer_room_score_set
 from app.api.v2.schemas import (
-    BeatmapCompact,
     ModResponse,
     ScoreResponse,
     ScoreSubmissionRequest,
@@ -26,11 +25,11 @@ from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerScore
 from app.models.score import Score, ScoreToken
 from app.models.user import GameMode, User
 from app.protocol.models import MultiplayerRoomScoreSetEvent
-from app.services.progression import scheduled_playlist_accepts_scores
 from app.services.active_board import get_active_board
 from app.services.beatmaps import BeatmapService
 from app.services.hub_state import get_hub_state_service
 from app.services.pp import PPService, apply_pp_cap, pp_mods_bitwise
+from app.services.progression import scheduled_playlist_accepts_scores
 from app.services.replay import ReplayStorageService
 from app.services.score_stats import PERFORMANCE_STATUSES
 from app.services.score_worker import get_score_worker

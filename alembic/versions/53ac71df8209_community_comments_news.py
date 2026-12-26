@@ -1,6 +1,7 @@
 """Store community comments, votes, and local news."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "53ac71df8209"

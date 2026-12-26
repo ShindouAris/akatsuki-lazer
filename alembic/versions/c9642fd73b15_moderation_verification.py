@@ -1,6 +1,7 @@
 """Add report queues, moderation audit log, and account verification state."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "c9642fd73b15"

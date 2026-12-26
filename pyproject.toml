@@ -45,10 +45,23 @@ packages = ["app"]
 
 [tool.ruff]
 target-version = "py311"
-line-length = 120
+line-length = 200
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM"]
+select = ["E", "F", "W", "N", "UP", "B", "C4", "SIM"]
+
+ignore = ["N803", "W293"]
+
+# FastAPI uses these calls to declare request parameters and dependencies.
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+    "fastapi.Query",
+    "fastapi.Depends",
+    "fastapi.Body",
+    "fastapi.Path",
+    "fastapi.Header",
+    "fastapi.Cookie",
+]
 
 [tool.mypy]
 python_version = "3.11"

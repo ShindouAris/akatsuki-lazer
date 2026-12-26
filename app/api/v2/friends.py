@@ -50,7 +50,7 @@ async def get_friends(user: CurrentUser, db: DbSession) -> list[Relation]:
             ),
         ),
     )
-    relations: list[tuple[UserRelation, User]] = result.fetchall()
+    relations = result.fetchall()
 
     # Get mutual friend IDs
     mutual_ids = await _get_mutual_friend_ids(db, user.id)

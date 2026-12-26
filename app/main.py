@@ -22,8 +22,8 @@ from app.api.internal.spectator import notify_score_processed
 from app.api.internal.spectator import router as internal_spectator_router
 from app.api.v2 import router as api_v2_router
 from app.api.v2.comments import pages as discussion_pages
-from app.api.v2.news import pages as news_pages
 from app.api.v2.moderation import pages as moderation_pages
+from app.api.v2.news import pages as news_pages
 from app.api.v2.oauth import router as oauth_router
 from app.api.v2.profile_assets import assets_router
 from app.api.v2.users import root_registration_router

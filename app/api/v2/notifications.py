@@ -3,17 +3,16 @@
 import asyncio
 import json
 import logging
+from time import monotonic
 
 from fastapi import APIRouter, Request, WebSocket, WebSocketDisconnect
 from fastapi.websockets import WebSocketState
 
-from time import monotonic
-
+from app.api.deps import CurrentUser
 from app.core.config import get_settings
 from app.core.database import async_session_maker
-from app.models.user import User
-from app.api.deps import CurrentUser
 from app.core.security import decode_token
+from app.models.user import User
 from app.services.chat import connections
 
 logger = logging.getLogger(__name__)
@@ -119,7 +118,7 @@ async def notifications_websocket(websocket: WebSocket) -> None:
                     except json.JSONDecodeError:
                         logger.warning(f"Invalid JSON in notifications: {message['text']!r}")
 
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 # Send a keepalive/ping to keep connection alive
                 if websocket.client_state != WebSocketState.CONNECTED:
                     break

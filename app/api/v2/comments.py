@@ -12,9 +12,9 @@ from sqlalchemy.orm import aliased
 from app.api.deps import ActiveUser, DbSession, OptionalUser
 from app.api.v2.beatmaps import _require_beatmapset
 from app.api.v2.schemas import UserCompact
-from app.services.beatmaps import BeatmapService
 from app.models.community import CommentVote, CommunityComment, NewsPost
 from app.models.user import User
+from app.services.beatmaps import BeatmapService
 
 router = APIRouter()
 pages = APIRouter()

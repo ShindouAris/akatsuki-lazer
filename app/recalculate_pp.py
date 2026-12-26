@@ -17,7 +17,10 @@ from app.models.user import GameMode, User, UserStatistics
 from app.services.leaderboard import Leaderboard
 from app.services.pp import PPService, apply_pp_cap, pp_mods_bitwise
 from app.services.score_stats import (
-    PERFORMANCE_STATUSES, _get_statistics_for_update, _refresh_ranks, recompute_derived_statistics,
+    PERFORMANCE_STATUSES,
+    _get_statistics_for_update,
+    _refresh_ranks,
+    recompute_derived_statistics,
 )
 from app.services.storage import get_storage, osu_key
 from app.services.variant import Variant

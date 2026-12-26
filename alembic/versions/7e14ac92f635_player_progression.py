@@ -1,6 +1,7 @@
 """Persist profile pins, badge awards, and ranked season schedules."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "7e14ac92f635"

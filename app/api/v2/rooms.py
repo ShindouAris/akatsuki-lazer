@@ -3,7 +3,7 @@
 import json
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, BackgroundTasks, Form, Query, status
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, status
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import selectinload
 
@@ -30,7 +30,6 @@ from app.models.multiplayer import (
     RoomType,
 )
 from app.models.score import Score, ScoreToken
-from fastapi import HTTPException
 from app.models.user import GameMode, User, UserRelation
 from app.services.beatmaps import BeatmapService
 
