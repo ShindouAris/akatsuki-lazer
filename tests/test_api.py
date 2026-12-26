@@ -245,8 +245,18 @@ async def test_favouriting_a_beatmapset(
         password_hash=get_password_hash("testpassword"),
         country_acronym="US",
     )
-    beatmapset = BeatmapSet(artist="a", title="t", creator="c", status=BeatmapStatus.RANKED, favourite_count=5)
-    db_session.add_all([user, beatmapset])
+    db_session.add(user)
+    await db_session.flush()
+    beatmapset = BeatmapSet(
+        user_id=user.id, artist="a", title="t", creator="c", status=BeatmapStatus.RANKED,
+        favourite_count=5, covers='{"cover":"https://example.com/cover.jpg"}',
+    )
+    db_session.add(beatmapset)
+    await db_session.flush()
+    db_session.add(Beatmap(
+        beatmapset_id=beatmapset.id, user_id=None, version="Hard", mode=GameMode.OSU,
+        status=BeatmapStatus.RANKED, od=8.0, hp=6.0,
+    ))
     await db_session.commit()
     headers = {"Authorization": f"Bearer {create_token_pair(user.id, ['*']).access_token}"}
     url = f"/api/v2/beatmapsets/{beatmapset.id}/favourites"
@@ -258,6 +268,15 @@ async def test_favouriting_a_beatmapset(
     assert added.status_code == 200 and added.json() == {"favourite_count": 6}
     assert again.json() == {"favourite_count": 6}
     assert listed.json() == {"beatmapset_ids": [beatmapset.id]}
+
+    for kind in ("favourite", "ranked"):
+        response = await client.get(f"/api/v2/users/{user.id}/beatmapsets/{kind}", headers=headers)
+        assert response.status_code == 200
+        (profile_set,) = response.json()
+        assert profile_set["id"] == beatmapset.id
+        assert profile_set["status"] == "ranked"
+        (difficulty,) = profile_set["beatmaps"]
+        assert (difficulty["accuracy"], difficulty["drain"]) == (8.0, 6.0)
 
     # The set's own JSON tells the client whether the heart is filled: per user, and false when signed out.
     set_url = f"/api/v2/beatmapsets/{beatmapset.id}"
@@ -281,6 +300,28 @@ async def test_favouriting_a_beatmapset(
     assert (await client.get(set_url, headers=headers)).json()["has_favourited"] is False
     assert (await client.get("/api/v2/me/beatmapset-favourites", headers=headers)).json() == {"beatmapset_ids": []}
     assert (await client.post(url, data={"action": "bogus"}, headers=headers)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_blocks_accepts_client_target_and_returns_flat_relations(
+    client: AsyncClient, db_session: AsyncSession,
+) -> None:
+    me = User(username="blocker", email="blocker@example.com", password_hash="unused")
+    other = User(username="blocked", email="blocked@example.com", password_hash="unused")
+    db_session.add_all([me, other])
+    await db_session.commit()
+    headers = {"Authorization": f"Bearer {create_token_pair(me.id, ['*']).access_token}"}
+    url = "/api/v2/blocks"
+
+    for parameter in ("target", "target_id"):
+        added = await client.post(url, params={parameter: other.id}, headers=headers)
+        assert added.status_code == 200
+        assert added.json()["target_id"] == other.id
+
+        listed = await client.get(url, headers=headers)
+        assert listed.status_code == 200
+        assert listed.json() == [added.json()]
+        assert (await client.delete(f"{url}/{other.id}", headers=headers)).status_code == 200
 
 
 @pytest.mark.asyncio

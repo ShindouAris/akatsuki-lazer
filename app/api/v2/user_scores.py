@@ -4,6 +4,7 @@ from fastapi import APIRouter, Query, status
 from sqlalchemy import and_, desc, func, select
 
 from app.api.deps import DbSession
+from app.api.v2.beatmaps import _beatmap_to_compact
 from app.api.v2.schemas import SoloScoreResponse, UserMostPlayedResponse
 from app.core.error import OsuError
 from app.models.beatmap import Beatmap
@@ -22,7 +23,7 @@ async def _unused_get_user_scores_by_type(  # superseded by the board-aware rout
     offset: int = Query(0, ge=0),
 ) -> list[SoloScoreResponse]:
     """Get user's scores by type (best, recent, firsts).
-    
+
     Args:
         user_id: ID of the user
         type: One of: best, recent, firsts
@@ -85,8 +86,6 @@ async def _unused_get_user_scores_by_type(  # superseded by the board-aware rout
     elif type_lower == "firsts":
         # First place scores on beatmaps
         # Get beatmaps where user has the top score
-        from sqlalchemy.orm import aliased
-
         # Subquery: find max pp score per beatmap
         max_score_subquery = (
             select(Score.beatmap_id, func.max(Score.pp).label("max_pp"))
@@ -144,12 +143,12 @@ async def get_user_most_played_beatmaps(
     offset: int = Query(0, ge=0),
 ) -> list[UserMostPlayedResponse]:
     """Get user's most played beatmaps.
-    
+
     Args:
         user_id: ID of the user
         limit: Number of results (1-100, default 50)
         offset: Number of results to skip
-        
+
     Returns:
         List of most played beatmaps with play counts
     """
@@ -186,7 +185,7 @@ async def get_user_most_played_beatmaps(
                 beatmap_id=beatmap_id,
                 beatmapset_id=beatmap.beatmapset_id,
                 count=count,
-                beatmap=beatmap,
+                beatmap=_beatmap_to_compact(beatmap),
             )
             responses.append(response)
 

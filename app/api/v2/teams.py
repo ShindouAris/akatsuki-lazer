@@ -102,6 +102,8 @@ async def join_team(db: DbSession, user: ActiveUser, team_id: int) -> Response:
     count = await db.scalar(select(func.count()).select_from(CommunityTeamMember).where(
         CommunityTeamMember.team_id == team_id,
     ))
+    if count is None:
+        raise HTTPException(500, "Internal Server Error")
     if count >= TEAM_LIMIT:
         raise HTTPException(409, "Team is full")
     try:

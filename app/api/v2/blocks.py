@@ -4,7 +4,7 @@ from fastapi import APIRouter, status
 from sqlalchemy import and_, select
 
 from app.api.deps import CurrentUser, DbSession
-from app.api.v2.schemas import UserCompact, UserRelationResponse
+from app.api.v2.schemas import Relation, UserCompact
 from app.core.error import OsuError
 from app.models.user import User, UserRelation
 
@@ -12,7 +12,7 @@ router = APIRouter()
 
 
 @router.get("/blocks")
-async def get_blocks(user: CurrentUser, db: DbSession) -> list[UserRelationResponse]:
+async def get_blocks(user: CurrentUser, db: DbSession) -> list[Relation]:
     """Get user's block list."""
     # Get all block relations for this user
     result = await db.execute(
@@ -31,7 +31,7 @@ async def get_blocks(user: CurrentUser, db: DbSession) -> list[UserRelationRespo
     blocks = []
     for relation, target_user in relations:
         blocks.append(
-            UserRelationResponse(
+            Relation(
                 target_id=relation.target_id,
                 relation_type="block",
                 mutual=False,  # Blocks are never mutual in display
@@ -44,11 +44,21 @@ async def get_blocks(user: CurrentUser, db: DbSession) -> list[UserRelationRespo
 
 @router.post("/blocks")
 async def add_block(
-    target_id: int,
     user: CurrentUser,
     db: DbSession,
-) -> UserRelationResponse:
+    target: int | None = None,
+    target_id: int | None = None,
+) -> Relation:
     """Block a user."""
+    if target is not None:
+        target_id = target
+    if target_id is None:
+        raise OsuError(
+            code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            error="Missing target",
+            message="Specify the ID of the user to block",
+        )
+
     # Can't block yourself
     if target_id == user.id:
         raise OsuError(
@@ -58,8 +68,8 @@ async def add_block(
         )
 
     # Check if target user exists and is active
-    target = await db.get(User, target_id)
-    if not target or not target.is_active:
+    target_user = await db.get(User, target_id)
+    if not target_user or not target_user.is_active:
         raise OsuError(
             code=status.HTTP_404_NOT_FOUND,
             error="User not found",
@@ -117,11 +127,11 @@ async def add_block(
 
     await db.commit()
 
-    return UserRelationResponse(
+    return Relation(
         target_id=target_id,
         relation_type="block",
         mutual=False,
-        target=UserCompact.model_validate(target),
+        target=UserCompact.model_validate(target_user),
     )
 
 

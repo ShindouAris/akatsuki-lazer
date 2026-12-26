@@ -24,8 +24,8 @@ from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
 from app.models.multiplayer import MultiplayerPlaylistItem, MultiplayerRoom, RoomStatus, RoomType
 from app.models.score import ScoreToken
 from app.models.user import GameMode, UserBeatmapFavorite, UserBeatmapRating
-from app.services.progression import scheduled_playlist_accepts_scores
 from app.services.beatmaps import BeatmapService
+from app.services.progression import scheduled_playlist_accepts_scores
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -81,6 +81,7 @@ def _beatmap_to_compact(beatmap: Beatmap) -> BeatmapCompact:
         drain=beatmap.hp,
         bpm=beatmap.bpm,
         max_combo=beatmap.max_combo,
+        user_id=beatmap.user_id or 0,
         checksum=beatmap.checksum,
         count_circles=beatmap.count_circles,
         count_sliders=beatmap.count_sliders,

@@ -22,10 +22,10 @@ from app.api.v2.schemas import (
     UserResponse,
     UserStatisticsResponse,
 )
-from app.core.error import OsuError
 from app.api.v2.verification import offer_verification
-from app.models.score import Score
+from app.core.error import OsuError
 from app.models.legacy import MatchmakingUserEloHistory
+from app.models.score import Score
 from app.models.user import GameMode, User, UserRankHistory, UserRelation
 from app.services.active_board import get_active_board
 from app.services.matchmaking_profile import matchmaking_stats
@@ -366,11 +366,7 @@ async def get_user_by_id(
 
     resolved_users: list[User] = []
     for lookup_type, lookup_value in requested_values:
-        if lookup_type == "id":
-            user = users_by_id.get(lookup_value)
-        else:
-            user = users_by_username.get(lookup_value)
-
+        user = users_by_id.get(int(lookup_value)) if lookup_type == "id" else users_by_username.get(str(lookup_value))
         if user is None:
             raise OsuError(
                 code=status.HTTP_404_NOT_FOUND,
@@ -402,7 +398,6 @@ async def lookup_user(
 ) -> UserLookupResponse:
     """Lookup users by ID or username. The client batches ids (``ids[]=2&ids[]=3``): every one is returned."""
     requested_ids = list(dict.fromkeys([*([id] if id is not None else []), *ids_bracket, *ids]))
-
     if requested_ids:
         result = await db.execute(select(User).where(User.id.in_(requested_ids)))
         found = {u.id: u for u in result.scalars().all()}

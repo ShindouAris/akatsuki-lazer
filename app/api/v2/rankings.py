@@ -78,8 +78,8 @@ def _score_to_response(score: Score, rank_global: int | None = None) -> ScoreRes
             total_length=score.beatmap.total_length,
             cs=score.beatmap.cs,
             ar=score.beatmap.ar,
-            od=score.beatmap.od,
-            hp=score.beatmap.hp,
+            accuracy=score.beatmap.od,
+            drain=score.beatmap.hp,
             bpm=score.beatmap.bpm,
             max_combo=score.beatmap.max_combo,
             checksum=score.beatmap.checksum,
@@ -214,7 +214,7 @@ async def get_rankings(
                     a=stats.grade_a
                 ),
                 play_count=stats.play_count,
-                hit_accuracy=stats.hit_accuracy,
+                accuracy=stats.hit_accuracy,
             ),
         )
 

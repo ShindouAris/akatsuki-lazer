@@ -2,10 +2,11 @@
 
 from fastapi import APIRouter, Query, status
 from fastapi.responses import JSONResponse
-from sqlalchemy import and_, desc, func, select
+from sqlalchemy import desc, func, select
+from sqlalchemy.orm import selectinload
 
 from app.api.deps import DbSession
-from app.api.v2.beatmaps import _beatmap_to_compact, _beatmapset_to_compact
+from app.api.v2.beatmaps import _beatmap_to_compact, _beatmapset_to_compact, _beatmapset_to_response
 from app.api.v2.schemas import BeatmapsetResponse, UserMostPlayedResponse
 from app.core.error import OsuError
 from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
@@ -22,15 +23,15 @@ async def get_user_beatmaps(
     type: str,
     limit: int = Query(50, ge=1, le=100),
     offset: int = Query(0, ge=0),
-) -> list[BeatmapsetResponse]:
+) -> list[BeatmapsetResponse] | JSONResponse:
     """Get user's beatmapsets by type (favourite, ranked, loved, pending, graveyard).
-    
+
     Args:
         user_id: ID of the user
         type: One of: favourite, ranked, loved, pending, graveyard
         limit: Number of results (1-100, default 50)
         offset: Number of results to skip
-        
+
     Returns:
         List of beatmapsets
     """
@@ -50,122 +51,77 @@ async def get_user_beatmaps(
         return []
 
     if type_lower == "most_played":
-        rows = (
-            await db.execute(
-                select(Score.beatmap_id, func.count(Score.id).label("play_count"))
-                .where(Score.user_id == user_id)
-                .group_by(Score.beatmap_id)
-                .order_by(desc("play_count"))
-                .limit(limit)
-                .offset(offset),
-            )
-        ).all()
-        items = []
-        for beatmap_id, play_count in rows:
-            beatmap = await db.get(Beatmap, beatmap_id)
-            beatmapset = await db.get(BeatmapSet, beatmap.beatmapset_id) if beatmap else None
-            if beatmap is None or beatmapset is None:
-                continue
-            items.append(
-                UserMostPlayedResponse(
-                    beatmap_id=beatmap_id,
-                    beatmapset_id=beatmap.beatmapset_id,
-                    count=play_count,
-                    beatmap=_beatmap_to_compact(beatmap),
-                    beatmapset=_beatmapset_to_compact(beatmapset),
-                ).model_dump(mode="json"),
-            )
-        return JSONResponse(items)
+        play_count = func.count(Score.id).label("play_count")
+
+        top_played = (
+            select(Score.beatmap_id, play_count)
+            .where(Score.user_id == user_id)
+            .group_by(Score.beatmap_id)
+            .order_by(play_count.desc())
+            .limit(limit)
+            .offset(offset)
+            .subquery()
+        )
+
+        stmt = (
+            select(Beatmap, BeatmapSet, top_played.c.play_count)
+            .join(top_played, Beatmap.id == top_played.c.beatmap_id)
+            .join(BeatmapSet, Beatmap.beatmapset_id == BeatmapSet.id)
+            .order_by(top_played.c.play_count.desc())
+        )
+
+        rows = (await db.execute(stmt)).all()
+
+        return JSONResponse([
+            UserMostPlayedResponse(
+                beatmap_id=beatmap.id,
+                beatmapset_id=beatmap.beatmapset_id,
+                count=count,
+                beatmap=_beatmap_to_compact(beatmap),
+                beatmapset=_beatmapset_to_compact(beatmapset),
+            ).model_dump(mode="json")
+            for beatmap, beatmapset, count in rows
+        ])
+
+    status_map = {
+        "ranked": BeatmapStatus.RANKED,
+        "loved": BeatmapStatus.LOVED,
+        "pending": BeatmapStatus.PENDING,
+        "graveyard": BeatmapStatus.GRAVEYARD,
+    }
+
+    stmt = select(BeatmapSet).options(
+        selectinload(BeatmapSet.beatmaps)
+    )
 
     if type_lower == "favourite":
-        # Get favourite beatmapsets
-        result = await db.execute(
-            select(BeatmapSet)
-            .join(UserBeatmapFavorite, BeatmapSet.id == UserBeatmapFavorite.beatmapset_id)
+        stmt = (
+            stmt.join(
+                UserBeatmapFavorite,
+                BeatmapSet.id == UserBeatmapFavorite.beatmapset_id,
+            )
             .where(UserBeatmapFavorite.user_id == user_id)
             .order_by(desc(UserBeatmapFavorite.created_at))
-            .limit(limit)
-            .offset(offset)
         )
-    elif type_lower == "ranked":
-        # Ranked beatmapsets by this user
-        result = await db.execute(
-            select(BeatmapSet)
-            .where(
-                and_(
-                    BeatmapSet.user_id == user_id,
-                    BeatmapSet.status == BeatmapStatus.RANKED,
-                ),
+    elif type_lower in status_map:
+        stmt = (
+            stmt.where(
+                BeatmapSet.user_id == user_id,
+                BeatmapSet.status == status_map[type_lower],
             )
             .order_by(desc(BeatmapSet.last_updated))
-            .limit(limit)
-            .offset(offset)
-        )
-    elif type_lower == "loved":
-        # Loved beatmapsets by this user
-        result = await db.execute(
-            select(BeatmapSet)
-            .where(
-                and_(
-                    BeatmapSet.user_id == user_id,
-                    BeatmapSet.status == BeatmapStatus.LOVED,
-                ),
-            )
-            .order_by(desc(BeatmapSet.last_updated))
-            .limit(limit)
-            .offset(offset)
-        )
-    elif type_lower == "pending":
-        # Pending beatmapsets by this user
-        result = await db.execute(
-            select(BeatmapSet)
-            .where(
-                and_(
-                    BeatmapSet.user_id == user_id,
-                    BeatmapSet.status == BeatmapStatus.PENDING,
-                ),
-            )
-            .order_by(desc(BeatmapSet.last_updated))
-            .limit(limit)
-            .offset(offset)
-        )
-    elif type_lower == "graveyard":
-        # Graveyard beatmapsets by this user
-        result = await db.execute(
-            select(BeatmapSet)
-            .where(
-                and_(
-                    BeatmapSet.user_id == user_id,
-                    BeatmapSet.status == BeatmapStatus.GRAVEYARD,
-                ),
-            )
-            .order_by(desc(BeatmapSet.last_updated))
-            .limit(limit)
-            .offset(offset)
         )
     else:
+        message = (
+            f"Invalid type: {type_lower}. "
+            "Must be one of: favourite, ranked, loved, pending, graveyard"
+        )
         raise OsuError(
             code=status.HTTP_400_BAD_REQUEST,
-            error=(
-                f"Invalid type: {type_lower}. Must be one of: favourite, ranked, loved, pending, graveyard"
-            ),
-            message=(
-                f"Invalid type: {type_lower}. Must be one of: favourite, ranked, loved, pending, graveyard"
-            ),
+            error=message,
+            message=message,
         )
 
-    beatmapsets = result.scalars().all()
+    result = await db.execute(stmt.limit(limit).offset(offset))
 
-    # Get beatmaps for each beatmapset
-    responses = []
-    for beatmapset in beatmapsets:
-        # Query beatmaps for this beatmapset
-        beatmaps_result = await db.execute(
-            select(Beatmap).where(Beatmap.beatmapset_id == beatmapset.id),
-        )
-        beatmap_list = beatmaps_result.scalars().all()
-
-        beatmapset.beatmaps = beatmap_list
-        responses.append(beatmapset)
-
-    return responses
+    return [_beatmapset_to_response(beatmapset) for beatmapset in result.scalars().all()]
