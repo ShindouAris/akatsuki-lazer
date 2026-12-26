@@ -1,11 +1,12 @@
 """Multiplayer room endpoints."""
 
 import json
+from collections.abc import Sequence
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, Query, status
 from sqlalchemy import case, func, select
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import lazyload, selectinload
 
 from app.api.deps import ActiveUser, DbSession, OptionalUser
 from app.api.v2.beatmaps import _beatmap_to_compact, create_score_token
@@ -21,6 +22,7 @@ from app.api.v2.schemas import (
 )
 from app.api.v2.scores import submit_score
 from app.core.error import OsuError
+from app.models.beatmap import Beatmap
 from app.models.multiplayer import (
     MultiplayerPlaylistItem,
     MultiplayerRoom,
@@ -50,67 +52,64 @@ def _mode_to_string(mode: GameMode) -> str:
 
 
 async def _get_room_response(db: DbSession, room: MultiplayerRoom) -> MultiplayerRoomResponse:
-    """Convert MultiplayerRoom model to response."""
-    # Get host
-    host = None
-    if room.host_id:
-        result = await db.execute(select(User).where(User.id == room.host_id))
-        host_user = result.scalar_one_or_none()
-        if host_user:
-            host = UserCompact(
-                id=host_user.id,
-                username=host_user.username,
-                avatar_url=host_user.avatar_url,
-                country_code=host_user.country_acronym,
-                is_active=host_user.is_active,
-                is_bot=host_user.is_bot,
-                is_supporter=host_user.is_supporter,
-            )
+    return (await _get_room_responses(db, [room]))[0]
 
-    # Get playlist items with beatmaps (fetch from mirror if needed)
-    playlist = []
+
+async def _get_room_responses(db: DbSession, rooms: Sequence[MultiplayerRoom]) -> list[MultiplayerRoomResponse]:
+    host_ids = {room.host_id for room in rooms if room.host_id}
+    hosts: dict[int, UserCompact] = {}
+    if host_ids:
+        rows = await db.scalars(select(User).options(lazyload(User.statistics)).where(User.id.in_(host_ids)))
+        hosts = {user.id: UserCompact.model_validate(user) for user in rows}
+
     service = BeatmapService(db)
     try:
-        for item in room.playlist_items:
-            beatmap = await service.get_beatmap(item.beatmap_id)
-
-            beatmap_compact = None
-            if beatmap:
-                # (Building it by hand here passed mode as a string, which made listing any room with a beatmap
-                # fail with a 500.)
-                beatmap_compact = _beatmap_to_compact(beatmap)
-
-            required_mods = json.loads(item.required_mods) if item.required_mods else []
-            allowed_mods = json.loads(item.allowed_mods) if item.allowed_mods else []
-
-            playlist.append(
-                MultiplayerPlaylistItemResponse(
-                    id=item.id,
-                    room_id=item.room_id,
-                    beatmap_id=item.beatmap_id,
-                    ruleset_id=item.ruleset_id,
-                    required_mods=[
-                        ModResponse(
-                            acronym=m.get("acronym", ""),
-                            settings=m.get("settings", {}),
-                        ) for m in required_mods
-                    ],
-                    freestyle=item.freestyle,
-                    allowed_mods=[
-                        ModResponse(
-                            acronym=m.get("acronym", ""),
-                            settings=m.get("settings", {}),
-                        ) for m in allowed_mods
-                    ],
-                    playlist_order=item.playlist_order,
-                    played_at=item.played_at,
-                    expired=item.expired,
-                    beatmap=beatmap_compact,
-                ),
-            )
+        beatmaps = await service.get_beatmaps(item.beatmap_id for room in rooms for item in room.playlist_items)
     finally:
         await service.close()
 
+    return [
+        _format_room(room, hosts.get(room.host_id) if room.host_id is not None else None, beatmaps)
+        for room in rooms
+    ]
+
+
+def _format_room(
+    room: MultiplayerRoom, host: UserCompact | None, beatmaps: dict[int, Beatmap],
+) -> MultiplayerRoomResponse:
+    playlist = []
+    for item in room.playlist_items:
+        beatmap = beatmaps.get(item.beatmap_id)
+        beatmap_compact = _beatmap_to_compact(beatmap) if beatmap is not None else None
+
+        required_mods = json.loads(item.required_mods) if item.required_mods else []
+        allowed_mods = json.loads(item.allowed_mods) if item.allowed_mods else []
+
+        playlist.append(
+            MultiplayerPlaylistItemResponse(
+                id=item.id,
+                room_id=item.room_id,
+                beatmap_id=item.beatmap_id,
+                ruleset_id=item.ruleset_id,
+                required_mods=[
+                    ModResponse(
+                        acronym=m.get("acronym", ""),
+                        settings=m.get("settings", {}),
+                    ) for m in required_mods
+                ],
+                freestyle=item.freestyle,
+                allowed_mods=[
+                    ModResponse(
+                        acronym=m.get("acronym", ""),
+                        settings=m.get("settings", {}),
+                    ) for m in allowed_mods
+                ],
+                playlist_order=item.playlist_order,
+                played_at=item.played_at,
+                expired=item.expired,
+                beatmap=beatmap_compact,
+            ),
+        )
     # Get current playlist item
     current_item = None
     if room.current_playlist_item_id:
@@ -170,7 +169,7 @@ async def get_rooms(
     result = await db.execute(query)
     rooms = result.scalars().all()
 
-    return [await _get_room_response(db, room) for room in rooms]
+    return await _get_room_responses(db, rooms)
 
 
 @router.get("/rooms/{room_id}", response_model=MultiplayerRoomResponse)

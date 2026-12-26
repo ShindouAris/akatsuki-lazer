@@ -3,7 +3,7 @@
 import logging
 import time
 import zipfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import joinedload, lazyload, selectinload
 
 from app.core.config import get_settings
 from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
@@ -394,6 +394,30 @@ class BeatmapService:
         # 3. Cache in database and return
         beatmap = await self._cache_beatmap(beatmap_data)
         return beatmap
+
+    async def get_beatmaps(self, beatmap_ids: Iterable[int]) -> dict[int, Beatmap]:
+        """Load cached beatmaps together, then resolve cache misses through the usual source."""
+        if self.db is None:
+            return {}
+
+        beatmaps: dict[int, Beatmap] = {}
+        requested_ids = list(dict.fromkeys(beatmap_ids))
+        for start in range(0, len(requested_ids), 500):
+            ids = requested_ids[start:start + 500]
+            rows = await self.db.scalars(
+                select(Beatmap)
+                .options(lazyload("*"), joinedload(Beatmap.beatmapset).lazyload("*"))
+                .where(Beatmap.id.in_(ids)),
+            )
+            beatmaps.update((beatmap.id, beatmap) for beatmap in rows)
+
+        for beatmap_id in requested_ids:
+            if beatmap_id not in beatmaps:
+                beatmap = await self.get_beatmap(beatmap_id)
+                if beatmap is not None:
+                    beatmaps[beatmap_id] = beatmap
+
+        return beatmaps
 
     async def get_beatmap_by_checksum(
         self, checksum: str, filename: str | None = None,
@@ -1017,7 +1041,7 @@ class BeatmapService:
 
         self.db.add(beatmap)
         await self.db.commit()
-        await self.db.refresh(beatmap)
+        await self.db.refresh(beatmap, attribute_names=["beatmapset"])
 
         logger.info(f"Cached beatmap {beatmap.id} in database")
         return beatmap
@@ -1065,12 +1089,15 @@ class BeatmapService:
         self.db.add(beatmapset)
 
         beatmaps_data = data.get("beatmaps", [])
+        existing_ids = set()
+        if beatmaps_data:
+            existing_ids = set(await self.db.scalars(
+                select(Beatmap.id).where(Beatmap.id.in_({bm["id"] for bm in beatmaps_data})),
+            ))
         for bm_data in beatmaps_data:
-            result = await self.db.execute(
-                select(Beatmap).where(Beatmap.id == bm_data["id"]),
-            )
-            if result.scalar_one_or_none():
+            if bm_data["id"] in existing_ids:
                 continue
+            existing_ids.add(bm_data["id"])
 
             beatmap = Beatmap(
                 id=bm_data["id"],

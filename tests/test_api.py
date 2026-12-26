@@ -5,14 +5,14 @@ from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.security import create_token_pair, get_password_hash
 from app.models.beatmap import Beatmap, BeatmapSet, BeatmapStatus
 from app.models.score import Score
-from app.models.user import GameMode, User, UserRelation, UserStatistics
+from app.models.user import GameMode, KudosuHistory, User, UserRelation, UserStatistics
 
 
 @pytest.mark.asyncio
@@ -704,13 +704,26 @@ async def test_get_beatmaps_by_ids_for_multiplayer(
     db_session.add_all([beatmap_one, beatmap_two])
     await db_session.commit()
 
-    response = await client.get(
-        "/api/v2/beatmaps/",
-        params=[
-            ("ids[]", beatmap_two.id),
-            ("ids[]", beatmap_one.id),
-        ],
-    )
+    queries = []
+
+    def count_selects(state):
+        if state.is_select:
+            queries.append(state.statement)
+
+    event.listen(db_session.sync_session, "do_orm_execute", count_selects)
+    try:
+        response = await client.get(
+            "/api/v2/beatmaps/",
+            params=[
+                ("ids[]", beatmap_two.id),
+                ("ids[]", beatmap_one.id),
+                ("ids", beatmap_two.id),
+            ],
+        )
+    finally:
+        event.remove(db_session.sync_session, "do_orm_execute", count_selects)
+
+    assert len(queries) == 1  # One query for the beatmaps and their beatmapsets.
 
     assert response.status_code == 200
     data = response.json()
@@ -1332,3 +1345,37 @@ async def test_results_ratings(client: AsyncClient, db_session: AsyncSession) ->
     assert (await client.post(url, headers=a)).status_code == 204
     assert (await client.get(url, headers=a)).json()["user_rating"] is None
     assert (await client.get(url, headers=b)).json()["total_rating"] == 1
+
+
+@pytest.mark.asyncio
+async def test_profile_lists_join_their_beatmaps(client: AsyncClient, db_session: AsyncSession) -> None:
+    user = User(username="profile_maps", email="profile_maps@example.com", password_hash="hash")
+    beatmapset = BeatmapSet(artist="a", title="t", creator="c", status=BeatmapStatus.RANKED)
+    db_session.add_all([user, beatmapset])
+    await db_session.flush()
+    maps = [
+        Beatmap(beatmapset_id=beatmapset.id, version=version, mode=GameMode.OSU, status=BeatmapStatus.RANKED)
+        for version in ("Easy", "Hard")
+    ]
+    db_session.add_all(maps)
+    await db_session.flush()
+    db_session.add_all([
+        Score(user_id=user.id, beatmap_id=beatmap.id, total_score=123, ruleset_id=0, data="{}")
+        for beatmap in (maps[0], maps[1], maps[1])
+    ])
+    db_session.add_all([
+        KudosuHistory(user_id=user.id, beatmap_id=maps[0].id, action="give", amount=1),
+        KudosuHistory(user_id=user.id, action="reset", amount=-1),
+    ])
+    await db_session.commit()
+
+    most_played = await client.get(f"/api/v2/users/{user.id}/beatmaps/most_played", params={"limit": 1})
+    assert most_played.status_code == 200, most_played.text
+    assert [(row["beatmap"]["id"], row["count"]) for row in most_played.json()] == [(maps[1].id, 2)]
+
+    kudosu = await client.get(f"/api/v2/users/{user.id}/kudosu")
+    assert kudosu.status_code == 200, kudosu.text
+    assert {row["action"]: row["beatmap"]["id"] if row["beatmap"] else None for row in kudosu.json()} == {
+        "give": maps[0].id,
+        "reset": None,
+    }

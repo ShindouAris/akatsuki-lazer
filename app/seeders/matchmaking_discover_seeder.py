@@ -132,13 +132,20 @@ class MatchmakingDiscoverSeeder(Seeder):
                 break
             sets = await self._search(client, status, page)
             self._rng.shuffle(sets)
+            if not sets:
+                await asyncio.sleep(self._delay)
+                continue
+            cached_ids = set(await session.scalars(
+                select(BeatmapSet.id).where(BeatmapSet.id.in_({data["id"] for data in sets})),
+            ))
             taken = 0
             for data in sets:
                 maps = sum(1 for b in data.get("beatmaps", []) if b.get("mode") == "osu")
                 if maps == 0:
                     continue
-                if await session.scalar(select(BeatmapSet.id).where(BeatmapSet.id == data["id"])) is None:
+                if data["id"] not in cached_ids:
                     await service._cache_beatmapset(data)  # commits by itself
+                    cached_ids.add(data["id"])
                 taken += maps
                 imported += maps
                 if taken >= per_page:

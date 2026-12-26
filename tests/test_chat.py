@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.v2 import notifications
@@ -227,11 +227,24 @@ async def test_private_messages_are_not_supported(client: AsyncClient, db_sessio
 async def test_channels_describe_the_room_for_the_client(client: AsyncClient, db_session: AsyncSession) -> None:
     one, two = await make_user(db_session, "one"), await make_user(db_session, "two")
     channel = await make_room(client, [one.id, two.id])
+    empty_channel = await make_room(client, [two.id])
     posted = (await send(client, one, channel, "hello")).json()
+    queries = []
 
-    channels = (await client.get("/api/v2/chat/channels", headers=auth(two))).json()
+    def count_selects(state):
+        if state.is_select:
+            queries.append(state.statement)
 
-    assert len(channels) == 1
+    event.listen(db_session.sync_session, "do_orm_execute", count_selects)
+    try:
+        channels = await chat_service.channels_of(db_session, two.id)
+    finally:
+        event.remove(db_session.sync_session, "do_orm_execute", count_selects)
+
+    assert len(queries) == 3  # Room memberships, member lists, and latest messages.
+    assert [entry["channel_id"] for entry in channels] == [channel, empty_channel]
+    assert channels[1]["users"] == [two.id]
+    assert channels[1]["last_message_id"] is None
     described = channels[0]
     assert described["channel_id"] == channel
     assert described["name"] == f"#lazermp_{channel}"  # the room id, which is also the channel id

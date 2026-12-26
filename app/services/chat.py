@@ -8,12 +8,14 @@ are no other channels (no public channels, no private messages).
 import asyncio
 import json
 import logging
+from collections import defaultdict
 from datetime import UTC, datetime
 from typing import Any
 
 from fastapi import WebSocket
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import lazyload
 
 from app.models.chat import ChatChannelMember, ChatMessage
 from app.models.multiplayer import MultiplayerRoom, RoomStatus
@@ -80,12 +82,18 @@ async def channel_json(
     """A channel as the client's ``Channel`` reads it."""
     channel_id = room.channel_id or room.id
     members = await member_ids(db, channel_id)
+    return _format_channel(room, last_read_id, members, await last_message_id(db, channel_id))
+
+
+def _format_channel(
+    room: MultiplayerRoom, last_read_id: int | None, members: list[int], latest_message: int | None,
+) -> dict[str, Any]:
     return {
-        "channel_id": channel_id,
+        "channel_id": room.channel_id or room.id,
         "name": f"#lazermp_{room.id}",
         "description": room.name,
         "type": "MULTIPLAYER",
-        "last_message_id": await last_message_id(db, channel_id),
+        "last_message_id": latest_message,
         "last_read_id": last_read_id,
         "active_user_count": len(members),
         "message_length_limit": MESSAGE_LENGTH_LIMIT,
@@ -97,11 +105,34 @@ async def channels_of(db: AsyncSession, user_id: int) -> list[dict[str, Any]]:
     """The open channels a user is in."""
     rows = await db.execute(
         select(ChatChannelMember, MultiplayerRoom)
+        .options(lazyload(MultiplayerRoom.playlist_items))
         .join(MultiplayerRoom, MultiplayerRoom.channel_id == ChatChannelMember.channel_id)
         .where(ChatChannelMember.user_id == user_id, MultiplayerRoom.status != RoomStatus.CLOSED.value)
         .order_by(ChatChannelMember.channel_id),
     )
-    return [await channel_json(db, room, member.last_read_id) for member, room in rows.all()]
+    channels = rows.all()
+    if not channels:
+        return []
+
+    channel_ids = {membership.channel_id for membership, _ in channels}
+    members = defaultdict(list)
+    for channel_id, member_id in await db.execute(
+        select(ChatChannelMember.channel_id, ChatChannelMember.user_id)
+        .where(ChatChannelMember.channel_id.in_(channel_ids))
+        .order_by(ChatChannelMember.user_id),
+    ):
+        members[channel_id].append(member_id)
+    latest_messages = dict((await db.execute(
+        select(ChatMessage.channel_id, func.max(ChatMessage.id))
+        .where(ChatMessage.channel_id.in_(channel_ids))
+        .group_by(ChatMessage.channel_id),
+    )).all())
+
+    return [
+        _format_channel(room, membership.last_read_id, members[membership.channel_id],
+                        latest_messages.get(membership.channel_id))
+        for membership, room in channels
+    ]
 
 
 async def sync_room_members(db: AsyncSession, room: MultiplayerRoom, participant_ids: list[int]) -> None:

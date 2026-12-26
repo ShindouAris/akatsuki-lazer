@@ -158,11 +158,9 @@ class MatchmakingSeeder(Seeder):
         fetched_any = False
 
         try:
+            cached_ids = set(await session.scalars(select(BeatmapSet.id).where(BeatmapSet.id.in_(set_ids))))
             for set_id in set_ids:
-                already_cached = await session.scalar(
-                    select(BeatmapSet.id).where(BeatmapSet.id == set_id)
-                )
-                if already_cached is not None:
+                if set_id in cached_ids:
                     self.info(f"beatmapset {set_id} is already cached")
                     continue
 
@@ -176,6 +174,7 @@ class MatchmakingSeeder(Seeder):
 
                 # Commits by itself, so the sets cached so far survive a failure further down the pipeline.
                 await service._cache_beatmapset(data)
+                cached_ids.add(data["id"])
         finally:
             if self._http_client is None:
                 await client.aclose()

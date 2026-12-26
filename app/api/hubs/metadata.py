@@ -166,11 +166,8 @@ async def _refresh_friend_subscriptions(conn: MetadataConnection) -> None:
         return
 
     hub_state = await get_hub_state_service()
-    for friend_id in newly_added_friend_ids:
-        stored_presence = await hub_state.get_presence(friend_id)
-        if stored_presence is None:
-            continue
-
+    presences = await hub_state.get_presences(newly_added_friend_ids)
+    for friend_id, stored_presence in presences.items():
         presence_data = _presence_payload(stored_presence.activity, stored_presence.status)
         if presence_data is None:
             continue

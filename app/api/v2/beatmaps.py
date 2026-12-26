@@ -194,10 +194,7 @@ async def get_beatmaps(
 
     This endpoint is used by lazer multiplayer requests, which send ids[] query values.
     """
-    requested_ids: list[int] = []
-    for beatmap_id in [*ids_bracket, *ids]:
-        if beatmap_id not in requested_ids:
-            requested_ids.append(beatmap_id)
+    requested_ids = dict.fromkeys([*ids_bracket, *ids])
 
     if not requested_ids:
         raise HTTPException(
@@ -208,10 +205,11 @@ async def get_beatmaps(
     service = BeatmapService(db)
 
     try:
+        found = await service.get_beatmaps(requested_ids)
         beatmaps: list[BeatmapResponse] = []
 
         for beatmap_id in requested_ids:
-            beatmap = await service.get_beatmap(beatmap_id)
+            beatmap = found.get(beatmap_id)
             if not beatmap:
                 continue
 

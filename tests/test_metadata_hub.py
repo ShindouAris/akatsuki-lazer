@@ -42,6 +42,9 @@ class FakeHubStateService:
     async def get_presence(self, user_id: int) -> StoredPresence | None:
         return self.presence.get(user_id)
 
+    async def get_presences(self, user_ids: set[int]) -> dict[int, StoredPresence]:
+        return {user_id: self.presence[user_id] for user_id in user_ids if user_id in self.presence}
+
     async def get_all_online_users(self) -> list[StoredPresence]:
         return list(self.presence.values())
 

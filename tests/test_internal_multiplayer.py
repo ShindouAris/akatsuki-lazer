@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
+from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.internal.multiplayer import CreateRoomIn, ItemIn, RoomStateIn
@@ -424,14 +424,31 @@ async def test_the_realtime_lobby_lists_rooms_the_multiplayer_service_made(
     viewer = await make_user(db_session, "lobbyviewer")
     await db_session.commit()
     headers = {"Authorization": f"Bearer {create_token_pair(viewer.id, ['*']).access_token}"}
-    open_room = await create_room(client, beatmap.id, type="head_to_head")
-    team_room = await create_room(client, beatmap.id, type="team_versus")
+    team_map = await make_beatmap(db_session, checksum="team-map")
+    team_host = await make_user(db_session, "teamhost")
+    await db_session.commit()
+    open_room = await create_room(client, beatmap.id, host_id=viewer.id, type="head_to_head")
+    team_room = await create_room(client, team_map.id, host_id=team_host.id, type="team_versus")
     ranked = await create_room(client, beatmap.id, type="ranked_play")
     closed = await create_room(client, beatmap.id, type="head_to_head", status="closed")
+    queries = []
 
-    listed = await client.get("/api/v2/rooms?category=realtime", headers=headers)
+    def count_selects(state):
+        if state.is_select:
+            queries.append(state.statement)
+
+    event.listen(db_session.sync_session, "do_orm_execute", count_selects)
+    try:
+        listed = await client.get("/api/v2/rooms?category=realtime", headers=headers)
+    finally:
+        event.remove(db_session.sync_session, "do_orm_execute", count_selects)
 
     assert listed.status_code == 200, listed.text
+    assert len(queries) == 4  # Rooms, playlists, hosts, and beatmaps.
+    assert {room["host"]["id"]: room["playlist"][0]["beatmap"]["id"] for room in listed.json()} == {
+        viewer.id: beatmap.id,
+        team_host.id: team_map.id,
+    }
     ids = {room["id"] for room in listed.json()}
     assert ids == {open_room["room_id"], team_room["room_id"]}, "matchmaking and closed rooms are not listed"
     assert closed["room_id"] not in ids and ranked["room_id"] not in ids

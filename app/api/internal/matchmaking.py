@@ -331,7 +331,18 @@ async def record_result(db: DbSession, pool_id: int, body: MatchResultIn) -> Mat
             ratings={row.user_id: row.elo_after for row in previous}, result="already_recorded"
         )
 
-    stats = {player.user_id: await _stats(db, pool, player.user_id) for player in body.players}
+    player_ids = dict.fromkeys(player.user_id for player in body.players)
+    existing = await db.scalars(
+        select(MatchmakingUserStats).where(
+            MatchmakingUserStats.pool_id == pool.id,
+            MatchmakingUserStats.user_id.in_(player_ids),
+        ),
+    )
+    by_user = {row.user_id: row for row in existing}
+    stats = {
+        user_id: by_user[user_id] if user_id in by_user else await _stats(db, pool, user_id)
+        for user_id in player_ids
+    }
     before = {user_id: parse_elo_data(s.elo_data) for user_id, s in stats.items()}
     after = rate_match(before, {player.user_id: player.life for player in body.players})
 

@@ -7,7 +7,7 @@ import math
 from pathlib import Path
 
 from redis.asyncio import Redis
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.config import get_settings
 from app.core.database import async_session_maker
@@ -19,7 +19,6 @@ from app.services.pp import PPService, apply_pp_cap, pp_mods_bitwise
 from app.services.score_stats import (
     PERFORMANCE_STATUSES,
     _get_statistics_for_update,
-    _refresh_ranks,
     recompute_derived_statistics,
 )
 from app.services.storage import get_storage, osu_key
@@ -78,12 +77,21 @@ async def recalculate(db, mode, board, apply=False, batch_size=250):
             await recompute_derived_statistics(db, stats, await db.get(User, uid))
         await db.flush()
         # Players whose pp did not change can still move in rank.
-        rows = await db.execute(select(UserStatistics, User).join(User, User.id == UserStatistics.user_id).where(
-            UserStatistics.mode == mode, UserStatistics.variant == int(board),
-            User.is_restricted.is_(False), User.is_bot.is_(False),
-        ))
-        for stats, user in rows:
-            await _refresh_ranks(db, stats, user, None)
+        rows = await db.execute(
+            select(
+                UserStatistics,
+                func.rank().over(order_by=UserStatistics.pp.desc()),
+                func.rank().over(partition_by=User.country_acronym, order_by=UserStatistics.pp.desc()),
+            )
+            .join(User, User.id == UserStatistics.user_id)
+            .where(
+                UserStatistics.mode == mode, UserStatistics.variant == int(board),
+                User.is_restricted.is_(False), User.is_bot.is_(False),
+            ),
+        )
+        for stats, global_rank, country_rank in rows:
+            stats.global_rank = global_rank
+            stats.country_rank = country_rank
     return scanned, changed, skipped
 
 

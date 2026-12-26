@@ -4,9 +4,10 @@ from datetime import datetime
 
 from fastapi import APIRouter, Query, status
 from sqlalchemy import desc, func, select
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, lazyload
 
 from app.api.deps import DbSession
+from app.api.v2.beatmaps import _beatmap_to_compact
 from app.api.v2.schemas import KudosuHistoryResponse
 from app.core.error import OsuError
 from app.models.beatmap import Beatmap, BeatmapSet
@@ -128,23 +129,18 @@ async def get_user_kudosu_history(
             message="User not found",
         )
 
-    # Get kudosu history
-    result = await db.execute(
-        select(KudosuHistory)
+    rows = await db.execute(
+        select(KudosuHistory, Beatmap)
+        .options(lazyload("*"))
+        .outerjoin(Beatmap, Beatmap.id == KudosuHistory.beatmap_id)
         .where(KudosuHistory.user_id == user_id)
         .order_by(desc(KudosuHistory.created_at))
         .limit(limit)
-        .offset(offset)
+        .offset(offset),
     )
-
-    histories = result.scalars().all()
-
-    # Populate beatmap for kudosu entries that have beatmap_id
-    responses = []
-    for history in histories:
-        if history.beatmap_id:
-            beatmap = await db.get(Beatmap, history.beatmap_id)
-            history.beatmap = beatmap  # type: ignore
-        responses.append(history)
-
-    return responses
+    return [
+        KudosuHistoryResponse.model_validate(history).model_copy(
+            update={"beatmap": _beatmap_to_compact(beatmap) if beatmap is not None else None},
+        )
+        for history, beatmap in rows
+    ]

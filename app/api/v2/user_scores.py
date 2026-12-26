@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Query, status
 from sqlalchemy import and_, desc, func, select
+from sqlalchemy.orm import lazyload
 
 from app.api.deps import DbSession
 from app.api.v2.beatmaps import _beatmap_to_compact
@@ -161,32 +162,28 @@ async def get_user_most_played_beatmaps(
             message="User not found",
         )
 
-    # Count scores per beatmap
-    result = await db.execute(
-        select(
-            Score.beatmap_id,
-            func.count(Score.id).label("count"),
-        )
+    play_count = func.count(Score.id).label("play_count")
+    counts = (
+        select(Score.beatmap_id, play_count)
         .where(Score.user_id == user_id)
         .group_by(Score.beatmap_id)
-        .order_by(desc("count"))
+        .order_by(play_count.desc())
         .limit(limit)
         .offset(offset)
+        .subquery()
     )
-
-    beatmap_counts = result.fetchall()
-
-    responses = []
-    for beatmap_id, count in beatmap_counts:
-        # Get beatmap and beatmapset
-        beatmap = await db.get(Beatmap, beatmap_id)
-        if beatmap:
-            response = UserMostPlayedResponse(
-                beatmap_id=beatmap_id,
-                beatmapset_id=beatmap.beatmapset_id,
-                count=count,
-                beatmap=_beatmap_to_compact(beatmap),
-            )
-            responses.append(response)
-
-    return responses
+    rows = await db.execute(
+        select(Beatmap, counts.c.play_count)
+        .options(lazyload("*"))
+        .join(counts, Beatmap.id == counts.c.beatmap_id)
+        .order_by(counts.c.play_count.desc()),
+    )
+    return [
+        UserMostPlayedResponse(
+            beatmap_id=beatmap.id,
+            beatmapset_id=beatmap.beatmapset_id,
+            count=count,
+            beatmap=_beatmap_to_compact(beatmap),
+        )
+        for beatmap, count in rows
+    ]

@@ -183,6 +183,18 @@ class HubStateService:
             return StoredPresence.from_json(data)
         return None
 
+    async def get_presences(self, user_ids: set[int]) -> dict[int, StoredPresence]:
+        """Get the online presence entries for a group in one Redis request."""
+        if not user_ids:
+            return {}
+        ids = list(user_ids)
+        values = await self.redis.mget([f"{PREFIX_PRESENCE}{user_id}" for user_id in ids])
+        return {
+            user_id: StoredPresence.from_json(data)
+            for user_id, data in zip(ids, values, strict=True)
+            if data
+        }
+
     async def remove_presence(self, user_id: int) -> None:
         """Remove user presence (user went offline)."""
         key = f"{PREFIX_PRESENCE}{user_id}"
