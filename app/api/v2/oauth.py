@@ -1,31 +1,19 @@
 """OAuth2 authentication endpoints."""
 
 from datetime import UTC, datetime, timedelta
-from typing import Union
 
 from fastapi import APIRouter, Form, status
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
 from sqlalchemy import select
 
 from app.api.deps import DbSession
-from app.api.v2.schemas import UserResponse
 from app.core.config import get_settings
 from app.core.error import OsuError
 from app.core.security import create_token_pair, decode_token, verify_password
+from app.models.oauth import TokenResponse
 from app.models.user import User
 
 router = APIRouter()
-
-
-class TokenResponse(BaseModel):
-    """OAuth2 token response."""
-
-    access_token: str
-    token_type: str = "Bearer"
-    expires_in: int
-    refresh_token: str | None = None
-
 
 @router.post("/oauth/token", response_model=TokenResponse)
 async def get_token(
@@ -37,7 +25,7 @@ async def get_token(
     client_id: str | None = Form(None),
     client_secret: str | None = Form(None),
     scope: str = Form("*"),
-) -> TokenResponse:
+) -> TokenResponse | JSONResponse:
     """
     OAuth2 token endpoint.
 
