@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Annotated, Any
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_serializer, model_validator
 
 
 # User schemas
@@ -278,6 +278,14 @@ class ScoreResponse(BaseModel):
     user: UserCompact | None = None
     beatmap: BeatmapCompact | None = None
     beatmapset: BeatmapsetCompact | None = None  # lists of scores show the title from here
+
+    @model_serializer(mode="wrap")
+    def _serialize_with_beatmapset(self, handler):
+        data = handler(self)
+        # lazer requires beatmap before beatmapset, even when beatmapset is null.
+        if self.beatmap is None:
+            data.pop("beatmapset", None)
+        return data
 
 
 class ScoreSubmissionRequest(BaseModel):

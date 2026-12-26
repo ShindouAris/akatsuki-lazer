@@ -937,6 +937,48 @@ async def test_get_rankings_invalid_type(
 
 
 @pytest.mark.asyncio
+async def test_beatmap_leaderboard_returns_client_positions_and_rx_scores(
+    client: AsyncClient, db_session: AsyncSession,
+) -> None:
+    viewer = User(username="boardviewer", email="boardviewer@example.com", password_hash="unused")
+    leader = User(username="boardleader", email="boardleader@example.com", password_hash="unused")
+    beatmapset = BeatmapSet(artist="a", title="t", creator="c")
+    db_session.add_all([viewer, leader, beatmapset])
+    await db_session.flush()
+    beatmap = Beatmap(beatmapset_id=beatmapset.id, version="Hard", mode=GameMode.OSU)
+    db_session.add(beatmap)
+    await db_session.flush()
+
+    db_session.add_all([
+        Score(user_id=user_id, beatmap_id=beatmap.id, total_score=value, passed=True, ranked=True,
+              variant=variant, ruleset_id=ruleset)
+        for user_id, value, variant, ruleset in (
+            (leader.id, 300, 1, 0),
+            (leader.id, 190, 1, 0),
+            (viewer.id, 200, 1, 0),
+            (viewer.id, 400, 0, 0),
+            (viewer.id, 500, 1, 1),
+        )
+    ])
+    await db_session.commit()
+    headers = {"Authorization": f"Bearer {create_token_pair(viewer.id, ['*']).access_token}"}
+    params = [("mode", "osu"), ("mods[]", "HD"), ("mods[]", "RX"), ("limit", "1")]
+
+    for endpoint in ("scores", "solo-scores"):
+        response = await client.get(f"/api/v2/beatmaps/{beatmap.id}/{endpoint}", params=params, headers=headers)
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["score_count"] == 2
+        (top,) = body["scores"]
+        assert top["user_id"] == leader.id and top["position"] == 1 and top["total_score"] == 300
+        assert top["ended_at"] and "beatmapset" not in top
+        personal = body["user_score"]
+        assert personal["position"] == 2
+        assert personal["score"]["user_id"] == viewer.id and personal["score"]["total_score"] == 200
+        assert "beatmapset" not in personal["score"]
+
+
+@pytest.mark.asyncio
 async def test_get_user_score_rank(
     client: AsyncClient,
     db_session: AsyncSession,

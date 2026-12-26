@@ -4,9 +4,10 @@ import asyncio
 import json
 import logging
 from datetime import UTC, datetime
+from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Query, Request, Response, status
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import aliased, selectinload
 
 from app.api.deps import ActiveUser, DbSession, OptionalUser
@@ -33,7 +34,7 @@ from app.services.pp import PPService, apply_pp_cap, pp_mods_bitwise
 from app.services.replay import ReplayStorageService
 from app.services.score_stats import PERFORMANCE_STATUSES
 from app.services.score_worker import get_score_worker
-from app.services.variant import Variant, board_for_request, variant_for_mods
+from app.services.variant import Variant, board_for_request, supports_variant, variant_for_mods
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -196,7 +197,7 @@ def _score_to_response(
         mods=[ModResponse(acronym=m.get("acronym", ""), settings=m.get("settings", {})) for m in mods],
         statistics=stats,
         maximum_statistics=max_stats,
-        ended_at=score.ended_at,
+        ended_at=_normalize_to_utc(score.ended_at or score.created_at),
         has_replay=score.has_replay,
         rank_global=rank_global,
         position=rank_global,
@@ -293,6 +294,7 @@ async def download_score_replay(
     )
 
 @router.get("/beatmaps/{beatmap_id}/scores")
+@router.get("/beatmaps/{beatmap_id}/solo-scores")
 async def get_beatmap_scores(
     db: DbSession,
     beatmap_id: int,
@@ -300,16 +302,18 @@ async def get_beatmap_scores(
     mods: str | None = Query(None),
     type: str = Query("global"),
     limit: int = Query(50, ge=1, le=100),
-    variant: str | None = Query(None, description="vanilla, rx or ap; defaults to what `mods` asks for"),
+    variant: str | None = Query(None, description="vanilla, rx or ap; defaults to what mods asks for"),
     user: OptionalUser = None,
+    mods_array: Annotated[list[str] | None, Query(alias="mods[]")] = None,
 ) -> dict:
-    """Get top scores on a beatmap, from one board (vanilla, Relax or Autopilot).
-
-    A request that names no board gets the board the player is on (see app.services.active_board).
-    """
+    """Get top scores and the requesting player's best on the selected board."""
     active = await get_active_board().get(user.id) if user is not None else Variant.VANILLA
-    board = board_for_request(variant, mods, active)
-    # Fetch beatmap from mirror if not in local database
+    requested_mods = " ".join([mods or "", *(mods_array or [])])
+    try:
+        board = board_for_request(variant, requested_mods, active)
+    except ValueError:
+        raise OsuError(code=400, error="Invalid variant", message="variant must be vanilla, rx or ap") from None
+
     service = BeatmapService(db)
     try:
         beatmap = await service.get_beatmap(beatmap_id)
@@ -317,65 +321,68 @@ async def get_beatmap_scores(
         await service.close()
 
     if not beatmap:
-        raise OsuError(
-            code=status.HTTP_404_NOT_FOUND,
-            error="Beatmap not found",
-            message="Beatmap not found",
-        )
+        raise OsuError(code=404, error="Beatmap not found", message="Beatmap not found")
 
-    # A leaderboard lists each player once, with their best score: rank every score of a player and keep the first
-    # (ties go to the older score).
+    ruleset = beatmap.mode
+    if mode is not None:
+        requested_mode = next((value for value in GameMode if _mode_to_string(value) == mode.lower()), None)
+        if requested_mode is None:
+            raise OsuError(code=400, error="Invalid ruleset", message="Invalid ruleset")
+        ruleset = requested_mode
+    if not supports_variant(ruleset, board):
+        board = Variant.VANILLA
+
     best_of_player = (
         func.row_number()
         .over(partition_by=Score.user_id, order_by=(Score.total_score.desc(), Score.id.asc()))
         .label("player_rank")
     )
-    ranked_scores = (
-        select(Score.id.label("score_id"), best_of_player)
+    candidates = (
+        select(Score.id.label("score_id"), Score.total_score, best_of_player)
         .join(User, User.id == Score.user_id)
         .where(
             User.is_restricted.is_(False),
-            and_(
-                Score.beatmap_id == beatmap_id,
-                Score.variant == int(board),
-                Score.passed.is_(True),
-                Score.ranked.is_(True),
-            ),
+            Score.beatmap_id == beatmap_id,
+            Score.ruleset_id == int(ruleset),
+            Score.variant == int(board),
+            Score.passed.is_(True),
+            Score.ranked.is_(True),
         )
         .subquery()
     )
-    query = (
-        select(Score)
-        .options(selectinload(Score.user))
-        .join(ranked_scores, ranked_scores.c.score_id == Score.id)
-        .where(ranked_scores.c.player_rank == 1)
-        .order_by(Score.total_score.desc(), Score.id.asc())
-        .limit(limit)
+    # Compute positions and total size before taking the top page and the caller's score.
+    positions = (
+        select(
+            candidates.c.score_id,
+            func.row_number().over(order_by=(candidates.c.total_score.desc(), candidates.c.score_id)).label("position"),
+            func.count().over().label("score_count"),
+        )
+        .where(candidates.c.player_rank == 1)
+        .subquery()
     )
-
-    result = await db.execute(query)
-    scores = result.scalars().all()
-
-    score_responses = [_score_to_response(s) for s in scores]
+    top = positions.c.position <= limit
+    query = (
+        select(Score, positions.c.position, positions.c.score_count)
+        .options(selectinload(Score.user))
+        .join(positions, positions.c.score_id == Score.id)
+        .where(top if user is None else or_(top, Score.user_id == user.id))
+        .order_by(positions.c.position)
+    )
+    rows = (await db.execute(query)).all()
+    scores = []
+    personal_best = None
+    for score, position, _ in rows:
+        response = _score_to_response(score, rank_global=position)
+        if position <= limit:
+            scores.append(response)
+        if user is not None and score.user_id == user.id:
+            personal_best = {"position": position, "score": response}
 
     return {
-        "scores": score_responses,
+        "score_count": rows[0].score_count if rows else 0,
+        "scores": scores,
+        "user_score": personal_best,
     }
-
-
-@router.get("/beatmaps/{beatmap_id}/solo-scores")
-async def get_beatmap_solo_scores(
-    db: DbSession,
-    beatmap_id: int,
-    mode: str | None = Query(None),
-    mods: str | None = Query(None),
-    type: str = Query("global"),
-    limit: int = Query(50, ge=1, le=100),
-    variant: str | None = Query(None),
-    user: OptionalUser = None,
-) -> dict:
-    """Get top solo scores on a beatmap (new lazer format)."""
-    return await get_beatmap_scores(db, beatmap_id, mode, mods, type, limit, variant, user)
 
 
 @router.put("/beatmaps/{beatmap_id}/solo/scores/{token_id}", response_model=ScoreResponse)
