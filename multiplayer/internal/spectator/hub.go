@@ -54,9 +54,10 @@ type Options struct {
 }
 
 type play struct {
-	token  int64
-	state  msgpack.RawMessage // as sent by the player, announced to new watchers
-	frames FrameSink
+	token       int64
+	state       msgpack.RawMessage // as sent by the player, announced to new watchers
+	latestFrame []byte             // encoded callback, guarded by Hub.mu
+	frames      FrameSink
 }
 
 type conn struct {
@@ -223,16 +224,22 @@ func (h *Hub) beginPlay(ctx context.Context, c *conn, args []msgpack.RawMessage)
 		return
 	}
 
+	message, err := signalr.EncodeInvocation("UserBeganPlaying", c.userID, state)
+	if err != nil {
+		slog.Warn("spectator: cannot encode play state", "user", c.userID, "error", err)
+		return
+	}
 	started := &play{token: *token, state: state, frames: h.opts.Frames.Open(*token)}
+	extra := h.presenceWatchers()
 	h.mu.Lock()
 	previous := c.play
 	c.play = started
+	h.broadcastLocked(c.userID, message, extra)
 	h.mu.Unlock()
 	if previous != nil {
 		h.closeSink(previous) // a play that never ended; its frames are not this play's
 	}
 
-	h.broadcast(c.userID, "UserBeganPlaying", c.userID, state)
 	slog.Info("spectator: play began", "user", c.userID, "token", *token)
 }
 
@@ -247,9 +254,19 @@ func (h *Hub) sendFrames(c *conn, args []msgpack.RawMessage, bundleIndex int) {
 		return
 	}
 
-	h.mu.RLock()
+	message, err := signalr.EncodeInvocation("UserSentFrames", c.userID, bundle)
+	if err != nil {
+		slog.Warn("spectator: cannot encode frame bundle", "user", c.userID, "error", err)
+		return
+	}
+	extra := h.presenceWatchers()
+	h.mu.Lock()
 	current := c.play
-	h.mu.RUnlock()
+	if current != nil {
+		current.latestFrame = message
+		h.broadcastLocked(c.userID, message, extra)
+	}
+	h.mu.Unlock()
 	if current != nil {
 		if stored, err := storableBundle(raw); err == nil {
 			current.frames.Append(stored)
@@ -257,8 +274,6 @@ func (h *Hub) sendFrames(c *conn, args []msgpack.RawMessage, bundleIndex int) {
 	} else {
 		slog.Debug("spectator: frames without an active play", "user", c.userID)
 	}
-
-	h.broadcast(c.userID, "UserSentFrames", c.userID, bundle)
 }
 
 func (h *Hub) endPlay(c *conn, args []msgpack.RawMessage, v2 bool) {
@@ -328,13 +343,14 @@ func (h *Hub) startWatching(ctx context.Context, c *conn, args []msgpack.RawMess
 		h.watching[c.userID] = map[int32]struct{}{}
 	}
 	h.watching[c.userID][target] = struct{}{}
-	state := h.playingStateLocked(target)
-	h.mu.Unlock()
-
-	// Catch the new watcher up with a play that is already running.
-	if state != nil {
-		c.session.Invoke("UserBeganPlaying", target, state)
+	// Queue the snapshot before the next live bundle can reach this watcher.
+	if active := h.activePlayLocked(target); active != nil {
+		c.session.Invoke("UserBeganPlaying", target, active.state)
+		if active.latestFrame != nil {
+			c.session.SendEncoded(active.latestFrame)
+		}
 	}
+	h.mu.Unlock()
 
 	h.sendToUser(target, "UserStartedWatching", []any{[]any{c.userID, h.username(ctx, c.userID)}})
 	slog.Info("spectator: started watching", "user", c.userID, "target", target)
@@ -371,11 +387,11 @@ func userArg(args []msgpack.RawMessage) (int32, bool) {
 	return *id, true
 }
 
-// playingStateLocked is the state announced by the target's running play, if they have one. h.mu must be held.
-func (h *Hub) playingStateLocked(target int32) msgpack.RawMessage {
+// activePlayLocked returns the target's running play, if any. h.mu must be held.
+func (h *Hub) activePlayLocked(target int32) *play {
 	for c := range h.byUser[target] {
 		if c.play != nil {
-			return c.play.state
+			return c.play
 		}
 	}
 	return nil
@@ -403,13 +419,21 @@ func (h *Hub) broadcast(target int32, method string, args ...any) {
 		return
 	}
 
-	var extra []int32
-	if h.opts.PresenceWatchers != nil {
-		extra = h.opts.PresenceWatchers()
-	}
-
+	extra := h.presenceWatchers()
 	h.mu.RLock()
 	defer h.mu.RUnlock()
+	h.broadcastLocked(target, data, extra)
+}
+
+func (h *Hub) presenceWatchers() []int32 {
+	if h.opts.PresenceWatchers != nil {
+		return h.opts.PresenceWatchers()
+	}
+	return nil
+}
+
+// broadcastLocked queues a callback while h.mu is held.
+func (h *Hub) broadcastLocked(target int32, data []byte, extra []int32) {
 	for watcher := range h.watchers[target] {
 		h.sendLocked(watcher, data)
 	}

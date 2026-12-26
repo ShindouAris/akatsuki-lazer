@@ -282,6 +282,40 @@ func TestLateWatcherAndDisconnect(t *testing.T) {
 	watcher.expect("UserFinishedPlaying")
 }
 
+func TestWatcherJoiningDuringPauseReceivesSnapshotAndResumedFrames(t *testing.T) {
+	e := newEnv(t, fakeBackend{})
+	player, first := e.connect(t, 1), e.connect(t, 2)
+	first.send("StartWatchingUser", 1)
+	player.expect("UserStartedWatching")
+	player.send("BeginPlaySessionV2", 99, state(10, 0, 1))
+	first.expect("UserBeganPlaying")
+
+	sendFrame := func(timestamp int) {
+		data := bundle()
+		data[1] = [][]int{{timestamp, 10, 20, 1}}
+		player.send("SendFrameDataV2", 99, data)
+	}
+	sendFrame(100)
+	beforePause := first.expect("UserSentFrames")[1]
+
+	late := e.connect(t, 3)
+	late.send("StartWatchingUser", 1)
+	snapshot := late.expect("UserBeganPlaying")[1]
+	beatmapID, rulesetID, err := stateFields(snapshot)
+	if err != nil || beatmapID == nil || *beatmapID != 10 || rulesetID == nil || *rulesetID != 0 {
+		t.Fatalf("invalid play snapshot: beatmap=%v ruleset=%v error=%v", beatmapID, rulesetID, err)
+	}
+	if cached := late.expect("UserSentFrames")[1]; string(cached) != string(beforePause) {
+		t.Fatal("late watcher did not receive the frame that preceded the pause")
+	}
+
+	sendFrame(200)
+	afterResume := first.expect("UserSentFrames")[1]
+	if resumed := late.expect("UserSentFrames")[1]; string(resumed) != string(afterResume) {
+		t.Fatal("late watcher did not receive frames after resume")
+	}
+}
+
 func TestScoreProcessedIsRetriedUntilDelivered(t *testing.T) {
 	e := newEnv(t, fakeBackend{})
 	e.hub.NotifyScoreProcessed(1, 5)
